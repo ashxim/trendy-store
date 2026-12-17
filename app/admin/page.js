@@ -832,7 +832,7 @@ export default function AdminPage() {
             )}
 
             {!offers.length ? (
-              <div className="empty-state"><h3>لا توجد عروض بعد</h3><p className="text-sm">اضغط "إضافة عرض" لإنشاء أول عرض.</p></div>
+              <div className="empty-state"><h3>لا توجد عروض بعد</h3><p className="text-sm">اضغط «إضافة عرض» لإنشاء أول عرض.</p></div>
             ) : (
               <div className="space-y">
                 {offers.map((o) => (

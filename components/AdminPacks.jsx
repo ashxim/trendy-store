@@ -320,7 +320,7 @@ export default function AdminPacks({ token, products, api, showToast }) {
       {loading ? (
         <div className="space-y"><div className="skeleton" style={{ height: 80, borderRadius: 16 }} /></div>
       ) : !packs.length ? (
-        <div className="empty-state"><h3>لا توجد عروض أو باقات بعد</h3><p className="text-sm">اضغط "إنشاء عرض / باقة" لبدء أول عرض.</p></div>
+        <div className="empty-state"><h3>لا توجد عروض أو باقات بعد</h3><p className="text-sm">اضغط «إنشاء عرض / باقة» لبدء أول عرض.</p></div>
       ) : (
         <div className="space-y">
           {packs.map((pack) => (
