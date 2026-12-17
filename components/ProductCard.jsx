@@ -9,6 +9,7 @@ export default function ProductCard({ product, priority = false }) {
   const compare = onOffer ? product.oldPrice : (product.oldPrice && product.oldPrice > product.price ? product.oldPrice : null)
   const pct = discountPercent(product.price, compare)
   const href = `/p/${product.slug}`
+  const outOfStock = product.stock != null && Number(product.stock) <= 0
   const cartItem = {
     id: product.id,
     slug: product.slug,
@@ -23,6 +24,7 @@ export default function ProductCard({ product, priority = false }) {
         <SmartImage src={product.image} alt={product.name} priority={priority} />
         <div className="pc-badges">
           {pct > 0 && <span className="badge badge-sale">-{pct}%</span>}
+          {outOfStock && <span className="badge badge-danger">نفد المخزون</span>}
           {product.badge && <span className="badge badge-muted">{product.badge}</span>}
         </div>
       </Link>
@@ -34,7 +36,9 @@ export default function ProductCard({ product, priority = false }) {
           {compare && compare > product.price && <span className="pc-old">{formatDA(compare)}</span>}
         </div>
         <div className="pc-actions">
-          <AddToCartButton item={cartItem} className="btn btn-primary" showToast={false}>أضف للسلة</AddToCartButton>
+          {outOfStock
+            ? <span className="btn btn-ghost" style={{ flex: 1, opacity: 0.7 }}>غير متوفر</span>
+            : <AddToCartButton item={cartItem} className="btn btn-primary" showToast={false}>أضف للسلة</AddToCartButton>}
           <Link href={href} className="btn btn-outline">تفاصيل</Link>
         </div>
       </div>

@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { formatDA } from '@/lib/format'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { formatDA, slugify } from '@/lib/format'
 
 const TOKEN_KEY = 'skinova_admin_token'
 
@@ -26,6 +26,14 @@ function compressImage(file) {
   })
 }
 
+const EMPTY_FORM = {
+  id: '', name: '', slug: '', short: '', tagline: '', shortDescription: '',
+  price: '', oldPrice: '', categoryId: '', stock: '', badge: '',
+  featured: false, showNew: true, showBestSeller: false,
+  offerActive: false, offerBadge: '', offerStart: '', offerEnd: '',
+  active: true, sortOrder: 0, rating: 5, reviews: '', benefits: '', image: '',
+}
+
 export default function AdminPage() {
   const [token, setToken] = useState('')
   const [checked, setChecked] = useState(false)
@@ -37,18 +45,22 @@ export default function AdminPage() {
   const toastTimer = useRef(null)
 
   const [products, setProducts] = useState([])
+  const [categories, setCategories] = useState([])
   const [productsLoading, setProductsLoading] = useState(false)
+  const [search, setSearch] = useState('')
+  const [filterCategory, setFilterCategory] = useState('')
+  const [filterStatus, setFilterStatus] = useState('')
   const [productPanel, setProductPanel] = useState(false)
   const [editingId, setEditingId] = useState(null)
-  const [form, setForm] = useState({
-    id: '', name: '', short: '', tagline: '', price: '', regularPrice: '', oldPrice: '',
-    badge: '', featured: false, offerActive: false, offerBadge: '', offerStart: '', offerEnd: '',
-    active: true, sortOrder: 0, rating: 5, reviews: '', benefits: '', image: '',
-  })
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [slugTouched, setSlugTouched] = useState(false)
   const [images, setImages] = useState([])
   const [primaryImage, setPrimaryImage] = useState('')
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [dragIndex, setDragIndex] = useState(null)
+  const [formErrors, setFormErrors] = useState({})
 
   const [offers, setOffers] = useState([])
   const [offerPanel, setOfferPanel] = useState(false)
@@ -106,6 +118,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!token) return
     loadProducts()
+    loadCategories()
     loadOrders()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
@@ -116,6 +129,16 @@ export default function AdminPage() {
     setProducts([])
     setOffers([])
     setOrders([])
+    setCategories([])
+  }
+
+  async function loadCategories() {
+    try {
+      const res = await fetch('/api/categories')
+      if (!res.ok) return
+      const json = await res.json().catch(() => ({}))
+      setCategories(Array.isArray(json.categories) ? json.categories : [])
+    } catch (e) { /* ignore */ }
   }
 
   async function loadProducts() {
@@ -161,6 +184,18 @@ export default function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
+  const visibleProducts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return products.filter((p) => {
+      if (term && !(p.name || '').toLowerCase().includes(term) && !(p.short || '').toLowerCase().includes(term) && !(p.slug || '').toLowerCase().includes(term)) return false
+      if (filterCategory === 'none' && p.categoryId) return false
+      if (filterCategory && filterCategory !== 'none' && p.categoryId !== filterCategory) return false
+      if (filterStatus === 'active' && p.active === false) return false
+      if (filterStatus === 'inactive' && p.active !== false) return false
+      return true
+    })
+  }, [products, search, filterCategory, filterStatus])
+
   /* ---------- Products ---------- */
   function benefitsToText(benefits) {
     return (benefits || []).map((b) => `${b.t || ''} | ${b.d || ''}`).join('\n')
@@ -174,26 +209,64 @@ export default function AdminPage() {
   }
 
   function openProductForm(p, duplicate = false) {
-    setEditingId(p && !duplicate ? p.id : null)
-    setForm({
-      id: p && !duplicate ? p.id : '',
-      name: p ? (duplicate ? p.name + ' (نسخة)' : p.name) : '',
-      short: p?.short || '', tagline: p?.tagline || '',
-      price: p?.price ?? '', regularPrice: p?.regularPrice ?? '', oldPrice: p?.oldPrice ?? '',
-      badge: p?.badge || '', featured: !!p?.featured, offerActive: !!p?.offerActive,
-      offerBadge: p?.offerBadge || '', offerStart: p?.offerStart || '', offerEnd: p?.offerEnd || '',
-      active: p ? p.active !== false : true, sortOrder: p?.sortOrder || 0, rating: p?.rating || 5,
-      reviews: p?.reviews || '', benefits: benefitsToText(p?.benefits), image: p?.image || '',
-    })
+    const editing = p && !duplicate
+    setEditingId(editing ? p.id : null)
+    setFormErrors({})
+    setSlugTouched(!!editing)
+    if (p) {
+      setForm({
+        id: editing ? p.id : '',
+        name: duplicate ? `${p.name} (نسخة)` : p.name,
+        slug: editing ? (p.slug || p.id) : '',
+        short: p.short || '', tagline: p.tagline || '', shortDescription: p.shortDescription || '',
+        price: p.price ?? '', oldPrice: (p.regularPrice ?? p.oldPrice) ?? '',
+        categoryId: p.categoryId || '', stock: p.stock == null ? '' : p.stock,
+        badge: p.badge || '', featured: !!p.featured,
+        showNew: p.showNew !== false, showBestSeller: !!p.showBestSeller,
+        offerActive: editing ? !!p.offerActive : false,
+        offerBadge: p.offerBadge || '', offerStart: p.offerStart || '', offerEnd: p.offerEnd || '',
+        active: duplicate ? false : p.active !== false,
+        sortOrder: p.sortOrder || 0, rating: p.rating || 5, reviews: p.reviews || '',
+        benefits: benefitsToText(p.benefits), image: p.image || '',
+      })
+    } else {
+      setForm({ ...EMPTY_FORM })
+    }
     const imgs = Array.isArray(p?.images) && p.images.length ? p.images.slice() : (p?.image ? [p.image] : [])
     setImages(imgs)
     setPrimaryImage(p?.image || imgs[0] || '')
     setProductPanel(true)
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function closeProductForm() {
     setProductPanel(false)
     setEditingId(null)
+    setFormErrors({})
+  }
+
+  function updateName(value) {
+    setForm((prev) => {
+      const next = { ...prev, name: value }
+      if (!slugTouched && !editingId) {
+        next.slug = slugify(value)
+      }
+      return next
+    })
+  }
+
+  async function createCategoryInline() {
+    const name = newCategoryName.trim()
+    if (name.length < 2) { showToast('اكتب اسم التصنيف', 'error'); return }
+    try {
+      const res = await api('/api/categories', { method: 'POST', body: JSON.stringify({ name }) })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) { showToast(json.error || 'فشل إنشاء التصنيف', 'error'); return }
+      setCategories((prev) => [...prev, json.category])
+      setForm((prev) => ({ ...prev, categoryId: json.category.id }))
+      setNewCategoryName('')
+      showToast('تم إنشاء التصنيف')
+    } catch (e) { showToast('فشل إنشاء التصنيف', 'error') }
   }
 
   async function uploadFiles(fileList) {
@@ -201,6 +274,7 @@ export default function AdminPage() {
     const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'))
     if (!files.length) { showToast('اختر صورًا بصيغة صحيحة', 'error'); return }
     setUploading(true)
+    let added = 0
     for (let i = 0; i < files.length; i++) {
       try {
         const blob = await compressImage(files[i])
@@ -210,6 +284,7 @@ export default function AdminPage() {
         const res = await api('/api/upload', { method: 'POST', body: fd })
         const json = await res.json().catch(() => ({}))
         if (!res.ok) { showToast(json.error || 'فشل رفع الصورة', 'error'); continue }
+        added++
         setImages((prev) => {
           const next = [...prev, json.url]
           if (!primaryImage) setPrimaryImage(json.url)
@@ -220,7 +295,7 @@ export default function AdminPage() {
       }
     }
     setUploading(false)
-    showToast('تم رفع الصور')
+    if (added) showToast(`تم رفع ${added} صورة`)
   }
 
   async function deleteImage(url) {
@@ -237,32 +312,54 @@ export default function AdminPage() {
     }
   }
 
+  function moveImage(from, to) {
+    if (from == null || to == null || from === to) return
+    setImages((prev) => {
+      if (from < 0 || to < 0 || from >= prev.length || to >= prev.length) return prev
+      const next = prev.slice()
+      const [moved] = next.splice(from, 1)
+      next.splice(to, 0, moved)
+      return next
+    })
+  }
+
   async function saveProduct() {
     if (saving) return
-    let id = form.id.trim().toLowerCase()
-    if (!id && form.name.trim()) {
-      id = form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || ('product-' + Date.now())
+    const errs = {}
+    if (!form.name.trim()) errs.name = true
+    if (form.price === '' || !(Number(form.price) >= 0)) errs.price = true
+    if (form.oldPrice !== '' && !(Number(form.oldPrice) > Number(form.price))) errs.oldPrice = true
+    setFormErrors(errs)
+    if (Object.keys(errs).length) {
+      showToast(errs.oldPrice ? 'السعر القديم يجب أن يكون أكبر من السعر الحالي' : 'أكمل الحقول المطلوبة', 'error')
+      return
     }
-    if (!form.name.trim()) { showToast('أدخل اسم المنتج', 'error'); return }
-    if (!/^[a-z0-9-]+$/.test(id)) { showToast('المعرّف يجب أن يحتوي أحرفًا صغيرة وأرقامًا وشرطات فقط', 'error'); return }
-    if (!(Number(form.price) >= 0)) { showToast('أدخل سعرًا صحيحًا', 'error'); return }
 
     const manualUrl = form.image.trim()
     const finalImages = manualUrl && !images.includes(manualUrl) ? [manualUrl, ...images] : images
     const finalPrimary = primaryImage || finalImages[0] || ''
+    const oldPriceNum = form.oldPrice !== '' ? Number(form.oldPrice) : null
+    const priceNum = Number(form.price) || 0
+    const hasDiscount = oldPriceNum != null && oldPriceNum > priceNum
+
     const payload = {
-      id,
       name: form.name.trim(),
+      slug: form.slug.trim() ? slugify(form.slug) : '',
       short: form.short.trim(),
+      shortDescription: form.shortDescription.trim(),
       tagline: form.tagline.trim(),
-      price: Number(form.price) || 0,
-      regularPrice: form.regularPrice !== '' ? Number(form.regularPrice) : null,
-      oldPrice: form.oldPrice !== '' ? Number(form.oldPrice) : null,
+      price: priceNum,
+      oldPrice: oldPriceNum,
+      regularPrice: oldPriceNum,
       image: finalPrimary,
       images: finalImages,
       badge: form.badge.trim(),
-      featured: form.featured,
-      offerActive: form.offerActive,
+      featured: Boolean(form.featured),
+      showNew: Boolean(form.showNew),
+      showBestSeller: Boolean(form.showBestSeller),
+      categoryId: form.categoryId || null,
+      stock: form.stock === '' ? null : Number(form.stock),
+      offerActive: form.offerActive || hasDiscount,
       offerBadge: form.offerBadge.trim(),
       offerStart: form.offerStart || null,
       offerEnd: form.offerEnd || null,
@@ -272,13 +369,17 @@ export default function AdminPage() {
       reviews: form.reviews.trim(),
       benefits: textToBenefits(form.benefits),
     }
+    if (editingId) payload.id = editingId
+    else if (form.id.trim()) payload.id = form.id.trim().toLowerCase()
+
     setSaving(true)
     try {
       const res = await api('/api/products', { method: editingId ? 'PUT' : 'POST', body: JSON.stringify(payload) })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
         if (res.status === 401) { logout(); return }
-        showToast(json.error === 'Validation failed' ? `تحقق من: ${(json.errors || []).join(', ')}` : (json.error || 'فشل الحفظ'), 'error')
+        if (res.status === 409) showToast('هذا المعرف مستخدم بالفعل. غيّر الرابط (slug).', 'error')
+        else showToast(json.error === 'Validation failed' ? `تحقق من: ${(json.errors || []).join(', ')}` : (json.error || 'فشل الحفظ'), 'error')
         return
       }
       showToast(editingId ? 'تم تحديث المنتج' : 'تمت إضافة المنتج')
@@ -291,14 +392,33 @@ export default function AdminPage() {
     }
   }
 
+  async function toggleProduct(p) {
+    try {
+      const res = await api('/api/products', { method: 'PUT', body: JSON.stringify({ ...p, active: p.active === false }) })
+      if (!res.ok) { showToast('فشل تحديث حالة المنتج', 'error'); return }
+      showToast(p.active === false ? 'تم تفعيل المنتج' : 'تم تعطيل المنتج')
+      loadProducts()
+    } catch (e) { showToast('فشل تحديث حالة المنتج', 'error') }
+  }
+
   async function deleteProduct(p) {
-    if (!confirm(`حذف المنتج "${p.name}" نهائيًا؟`)) return
+    if (!confirm(`حذف المنتج "${p.name}" نهائيًا؟ لا يمكن التراجع.`)) return
     try {
       const res = await api('/api/products?id=' + encodeURIComponent(p.id), { method: 'DELETE' })
       if (!res.ok) { const j = await res.json().catch(() => ({})); showToast(j.error || 'فشل الحذف', 'error'); return }
       showToast('تم حذف المنتج')
       loadProducts()
     } catch (e) { showToast('فشل الحذف', 'error') }
+  }
+
+  async function copyLink(path) {
+    const url = `${window.location.origin}${path}`
+    try {
+      await navigator.clipboard.writeText(url)
+      showToast('تم نسخ الرابط')
+    } catch (e) {
+      window.prompt('انسخ الرابط:', url)
+    }
   }
 
   /* ---------- Offers (discount on one product) ---------- */
@@ -366,6 +486,8 @@ export default function AdminPage() {
     setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)))
   }
 
+  const categoryName = (id) => categories.find((c) => c.id === id)?.name || ''
+
   if (!checked) {
     return <div className="login-wrap"><div className="skeleton" style={{ width: 260, height: 40 }} /></div>
   }
@@ -419,111 +541,60 @@ export default function AdminPage() {
               <button type="button" className="btn btn-primary" onClick={() => openProductForm(null)}>+ إضافة منتج</button>
             </div>
 
-            {productsLoading ? (
-              <div className="space-y"><div className="skeleton" style={{ height: 80, borderRadius: 16 }} /><div className="skeleton" style={{ height: 80, borderRadius: 16 }} /></div>
-            ) : !products.length ? (
-              <div className="empty-state"><h3>لا توجد منتجات بعد</h3><p className="text-sm">اضغط "إضافة منتج" لبدء الكتالوج.</p></div>
-            ) : (
-              <div className="space-y">
-                {products.map((p) => {
-                  const pct = p.offerActive && p.regularPrice > p.price ? Math.round(((p.regularPrice - p.price) / p.regularPrice) * 100) : 0
-                  return (
-                    <div className={`admin-row ${p.active === false ? 'inactive' : ''}`} key={p.id}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {p.image && <img src={p.image} alt="" className="admin-row-img" />}
-                      <div className="admin-row-info">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <strong style={{ fontSize: 14 }}>{p.name}</strong>
-                          {p.featured && <span className="badge">مميز</span>}
-                          {pct > 0 && <span className="badge badge-sale">-{pct}%</span>}
-                          {p.active === false && <span className="badge badge-muted">معطل</span>}
-                        </div>
-                        <div className="text-xs muted mt-2">
-                          {p.short || p.name} · <strong style={{ color: 'var(--brand-purple)' }}>{formatDA(p.price)}</strong>
-                          {(p.regularPrice || p.oldPrice) ? <s style={{ marginInlineStart: 6 }}>{formatDA(p.regularPrice || p.oldPrice)}</s> : null}
-                        </div>
-                      </div>
-                      <div className="admin-row-actions">
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openProductForm(p)}>تعديل</button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openProductForm(p, true)}>نسخ</button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={async () => {
-                          const res = await api('/api/products', { method: 'PUT', body: JSON.stringify({ ...p, active: p.active === false }) })
-                          if (res.ok) { showToast('تم تحديث حالة المنتج'); loadProducts() } else showToast('فشل التحديث', 'error')
-                        }}>{p.active === false ? 'تفعيل' : 'تعطيل'}</button>
-                        <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteProduct(p)}>حذف</button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-
             {productPanel && (
-              <div className="admin-card mt-6">
-                <h2 className="font-display mb-4" style={{ fontSize: 18 }}>{editingId ? `تعديل: ${form.name}` : 'إضافة منتج'}</h2>
+              <div className="admin-card mb-6">
+                <div className="flex items-center justify-between mb-4" style={{ flexWrap: 'wrap', gap: 10 }}>
+                  <h2 className="font-display" style={{ fontSize: 18 }}>{editingId ? `تعديل: ${form.name}` : 'إضافة منتج جديد'}</h2>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={closeProductForm}>إغلاق</button>
+                </div>
+
                 <div className="admin-grid cols-2">
-                  <div className="field">
+                  <div className={`field ${formErrors.name ? 'error' : ''}`}>
                     <label>اسم المنتج *</label>
-                    <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                    <input value={form.name} onChange={(e) => updateName(e.target.value)} placeholder="مثال: سيروم فيتامين سي" />
+                    <div className="err-msg">اسم المنتج مطلوب.</div>
                   </div>
                   <div className="field">
-                    <label>المعرّف (id) — أحرف صغيرة وأرقام وشرطات *</label>
-                    <input value={form.id} disabled={!!editingId} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="مثال: rose-serum" />
+                    <label>الرابط (slug) — يُولَّد تلقائيًا من الاسم</label>
+                    <input value={form.slug} onChange={(e) => { setSlugTouched(true); setForm({ ...form, slug: e.target.value }) }} placeholder="rose-glow-serum" dir="ltr" />
+                    <p className="text-xs muted mt-2" dir="ltr">/p/{form.slug || '...'}</p>
                   </div>
-                  <div className="field">
-                    <label>الاسم المختصر</label>
-                    <input value={form.short} onChange={(e) => setForm({ ...form, short: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label>العبارة اللاتينية (tagline)</label>
-                    <input value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label>السعر العادي (د.ج) *</label>
+                  <div className={`field ${formErrors.price ? 'error' : ''}`}>
+                    <label>السعر (د.ج) *</label>
                     <input type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                    <div className="err-msg">السعر مطلوب.</div>
+                  </div>
+                  <div className={`field ${formErrors.oldPrice ? 'error' : ''}`}>
+                    <label>السعر القديم (اختياري — يظهر الخصم)</label>
+                    <input type="number" min="0" value={form.oldPrice} onChange={(e) => setForm({ ...form, oldPrice: e.target.value })} placeholder="مثال: 3000" />
+                    <div className="err-msg">يجب أن يكون أكبر من السعر الحالي.</div>
+                    {form.oldPrice !== '' && Number(form.oldPrice) > Number(form.price) && Number(form.oldPrice) > 0 && (
+                      <p className="text-xs mt-2" style={{ color: 'var(--brand-purple)', fontWeight: 700 }}>
+                        الخصم: -{Math.round(((Number(form.oldPrice) - Number(form.price)) / Number(form.oldPrice)) * 100)}% · وفّر {formatDA(Number(form.oldPrice) - Number(form.price))}
+                      </p>
+                    )}
                   </div>
                   <div className="field">
-                    <label>السعر قبل الخصم (اختياري)</label>
-                    <input type="number" min="0" value={form.regularPrice} onChange={(e) => setForm({ ...form, regularPrice: e.target.value })} />
+                    <label>التصنيف</label>
+                    <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+                      <option value="">بدون تصنيف</option>
+                      {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                    <div className="flex gap-2 mt-2">
+                      <input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} placeholder="أو أنشئ تصنيفًا جديدًا" style={{ flex: 1 }} />
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={createCategoryInline}>إضافة</button>
+                    </div>
                   </div>
                   <div className="field">
-                    <label>السعر القديم old_price (اختياري)</label>
-                    <input type="number" min="0" value={form.oldPrice} onChange={(e) => setForm({ ...form, oldPrice: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label>الشارة (badge)</label>
-                    <input value={form.badge} onChange={(e) => setForm({ ...form, badge: e.target.value })} placeholder="جديد / الأكثر طلباً" />
-                  </div>
-                  <div className="field">
-                    <label>ترتيب العرض</label>
-                    <input type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label>التقييم (0-5)</label>
-                    <input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(e) => setForm({ ...form, rating: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label>عدد التقييمات</label>
-                    <input value={form.reviews} onChange={(e) => setForm({ ...form, reviews: e.target.value })} placeholder="1,200+" />
-                  </div>
-                  <div className="field">
-                    <label>شارة العرض (اختياري)</label>
-                    <input value={form.offerBadge} onChange={(e) => setForm({ ...form, offerBadge: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label>بداية العرض (اختياري)</label>
-                    <input type="date" value={form.offerStart} onChange={(e) => setForm({ ...form, offerStart: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label>نهاية العرض (اختياري)</label>
-                    <input type="date" value={form.offerEnd} onChange={(e) => setForm({ ...form, offerEnd: e.target.value })} />
+                    <label>المخزون (اختياري — اتركه فارغًا إذا غير محدود)</label>
+                    <input type="number" min="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="مثال: 25" />
                   </div>
                   <div className="field" style={{ gridColumn: '1 / -1' }}>
-                    <label>الفوائد — سطر لكل فائدة بصيغة: العنوان | الوصف</label>
-                    <textarea rows={4} value={form.benefits} onChange={(e) => setForm({ ...form, benefits: e.target.value })} />
+                    <label>وصف قصير</label>
+                    <textarea rows={2} value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} placeholder="جملة أو جملتان عن المنتج" />
                   </div>
                   <div className="field" style={{ gridColumn: '1 / -1' }}>
-                    <label>صور المنتج — اسحب الصور هنا أو اضغط للاختيار</label>
+                    <label>صور المنتج — اسحب الصور هنا أو اضغط للاختيار (يمكن إعادة الترتيب بالسحب)</label>
                     <div
                       className="dropzone"
                       onClick={() => document.getElementById('admin-files')?.click()}
@@ -538,40 +609,164 @@ export default function AdminPage() {
                     </div>
                     {images.length > 0 && (
                       <div className="gallery-grid">
-                        {images.map((url) => (
-                          <div key={url} className={`gallery-item ${url === primaryImage ? 'primary' : ''}`}>
+                        {images.map((url, i) => (
+                          <div
+                            key={url}
+                            className={`gallery-item ${url === primaryImage ? 'primary' : ''}`}
+                            draggable
+                            onDragStart={() => setDragIndex(i)}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => { e.preventDefault(); moveImage(dragIndex, i); setDragIndex(null) }}
+                            title="اسحب لإعادة الترتيب"
+                          >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={url} alt="" />
                             <div className="gallery-actions">
                               {url !== primaryImage && <button type="button" onClick={() => setPrimaryImage(url)}>رئيسية</button>}
+                              {i > 0 && <button type="button" onClick={() => moveImage(i, i - 1)}>→</button>}
+                              {i < images.length - 1 && <button type="button" onClick={() => moveImage(i, i + 1)}>←</button>}
                               <button type="button" className="danger" onClick={() => deleteImage(url)}>حذف</button>
                             </div>
                           </div>
                         ))}
                       </div>
                     )}
-                    <div className="field mt-4" style={{ marginBottom: 0 }}>
-                      <label>أو رابط صورة مباشر</label>
-                      <input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://..." />
+                  </div>
+
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <div className="flex gap-3" style={{ flexWrap: 'wrap' }}>
+                      <label className="delivery-card" style={{ flex: 1, minWidth: 180 }}>
+                        <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+                        <div><div className="delivery-card-label">المنتج مفعّل</div><div className="delivery-card-desc">يظهر في المتجر</div></div>
+                      </label>
+                      <label className="delivery-card" style={{ flex: 1, minWidth: 180 }}>
+                        <input type="checkbox" checked={form.showNew} onChange={(e) => setForm({ ...form, showNew: e.target.checked })} />
+                        <div><div className="delivery-card-label">يظهر في «وصل حديثًا»</div><div className="delivery-card-desc">قسم الصفحة الرئيسية</div></div>
+                      </label>
+                      <label className="delivery-card" style={{ flex: 1, minWidth: 180 }}>
+                        <input type="checkbox" checked={form.showBestSeller} onChange={(e) => setForm({ ...form, showBestSeller: e.target.checked })} />
+                        <div><div className="delivery-card-label">يظهر في «الأكثر مبيعًا»</div><div className="delivery-card-desc">قسم الصفحة الرئيسية</div></div>
+                      </label>
                     </div>
                   </div>
-                  <label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}>
-                    <input type="checkbox" checked={form.offerActive} onChange={(e) => setForm({ ...form, offerActive: e.target.checked })} style={{ width: 'auto' }} />
-                    تفعيل العرض / الخصم
-                  </label>
-                  <label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}>
-                    <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} style={{ width: 'auto' }} />
-                    منتج مميز (الأكثر مبيعًا)
-                  </label>
-                  <label className="flex items-center gap-2 text-sm" style={{ cursor: 'pointer' }}>
-                    <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} style={{ width: 'auto' }} />
-                    المنتج مفعّل (يظهر في المتجر)
-                  </label>
                 </div>
+
+                <details className="mt-4">
+                  <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13.5, color: 'var(--brand-purple)' }}>خيارات إضافية (الوصف، الفوائد، العروض...)</summary>
+                  <div className="admin-grid cols-2 mt-4">
+                    <div className="field">
+                      <label>الاسم المختصر</label>
+                      <input value={form.short} onChange={(e) => setForm({ ...form, short: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>العبارة اللاتينية (tagline)</label>
+                      <input value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>الشارة (badge)</label>
+                      <input value={form.badge} onChange={(e) => setForm({ ...form, badge: e.target.value })} placeholder="جديد / الأكثر طلباً" />
+                    </div>
+                    <div className="field">
+                      <label>ترتيب العرض</label>
+                      <input type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>التقييم (0-5)</label>
+                      <input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={(e) => setForm({ ...form, rating: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>عدد التقييمات</label>
+                      <input value={form.reviews} onChange={(e) => setForm({ ...form, reviews: e.target.value })} placeholder="1,200+" />
+                    </div>
+                    <div className="field">
+                      <label>شارة العرض (اختياري)</label>
+                      <input value={form.offerBadge} onChange={(e) => setForm({ ...form, offerBadge: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>بداية العرض (اختياري)</label>
+                      <input type="date" value={form.offerStart} onChange={(e) => setForm({ ...form, offerStart: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>نهاية العرض (اختياري)</label>
+                      <input type="date" value={form.offerEnd} onChange={(e) => setForm({ ...form, offerEnd: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label>المعرّف id (اختياري)</label>
+                      <input value={form.id} disabled={!!editingId} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="يُولَّد تلقائيًا" dir="ltr" />
+                    </div>
+                    <div className="field" style={{ gridColumn: '1 / -1' }}>
+                      <label>الفوائد — سطر لكل فائدة بصيغة: العنوان | الوصف</label>
+                      <textarea rows={3} value={form.benefits} onChange={(e) => setForm({ ...form, benefits: e.target.value })} />
+                    </div>
+                    <div className="field" style={{ gridColumn: '1 / -1' }}>
+                      <label>أو رابط صورة مباشر</label>
+                      <input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://..." dir="ltr" />
+                    </div>
+                  </div>
+                </details>
+
                 <div className="flex gap-2 mt-6">
-                  <button type="button" className="btn btn-primary" disabled={saving} onClick={saveProduct}>{saving ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+                  <button type="button" className="btn btn-primary" disabled={saving} onClick={saveProduct}>{saving ? 'جارٍ الحفظ...' : (editingId ? 'حفظ التعديلات' : 'إضافة المنتج')}</button>
                   <button type="button" className="btn btn-ghost" onClick={closeProductForm}>إلغاء</button>
                 </div>
+              </div>
+            )}
+
+            <div className="admin-toolbar">
+              <input className="input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو الرابط..." />
+              <select className="input" style={{ maxWidth: 180 }} value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
+                <option value="">كل التصنيفات</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <option value="none">بدون تصنيف</option>
+              </select>
+              <select className="input" style={{ maxWidth: 160 }} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+                <option value="">كل الحالات</option>
+                <option value="active">مفعّل</option>
+                <option value="inactive">معطّل</option>
+              </select>
+              <span className="text-xs muted">{visibleProducts.length} منتج</span>
+            </div>
+
+            {productsLoading ? (
+              <div className="space-y"><div className="skeleton" style={{ height: 80, borderRadius: 16 }} /><div className="skeleton" style={{ height: 80, borderRadius: 16 }} /></div>
+            ) : !visibleProducts.length ? (
+              <div className="empty-state"><h3>{products.length ? 'لا توجد نتائج' : 'لا توجد منتجات بعد'}</h3><p className="text-sm">{products.length ? 'جرّب تغيير البحث أو الفلاتر.' : 'اضغط "إضافة منتج" لبدء الكتالوج.'}</p></div>
+            ) : (
+              <div className="space-y">
+                {visibleProducts.map((p) => {
+                  const pct = (p.regularPrice || p.oldPrice) > p.price ? Math.round((((p.regularPrice || p.oldPrice) - p.price) / (p.regularPrice || p.oldPrice)) * 100) : 0
+                  const outOfStock = p.stock != null && Number(p.stock) <= 0
+                  return (
+                    <div className={`admin-row ${p.active === false ? 'inactive' : ''}`} key={p.id}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {p.image && <img src={p.image} alt="" className="admin-row-img" />}
+                      <div className="admin-row-info">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <strong style={{ fontSize: 14 }}>{p.name}</strong>
+                          {pct > 0 && <span className="badge badge-sale">-{pct}%</span>}
+                          {p.showBestSeller && <span className="badge">الأكثر مبيعًا</span>}
+                          {p.showNew && <span className="badge">جديد</span>}
+                          {p.active === false && <span className="badge badge-muted">معطّل</span>}
+                          {outOfStock && <span className="badge badge-danger">نفد المخزون</span>}
+                        </div>
+                        <div className="text-xs muted mt-2">
+                          {categoryName(p.categoryId) && <span>{categoryName(p.categoryId)} · </span>}
+                          <strong style={{ color: 'var(--brand-purple)' }}>{formatDA(p.price)}</strong>
+                          {(p.regularPrice || p.oldPrice) > p.price && <s style={{ marginInlineStart: 6 }}>{formatDA(p.regularPrice || p.oldPrice)}</s>}
+                          {p.stock != null && <span> · المخزون: {p.stock}</span>}
+                        </div>
+                        <div className="text-xs muted" dir="ltr" style={{ textAlign: 'start' }}>/p/{p.slug}</div>
+                      </div>
+                      <div className="admin-row-actions">
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => copyLink(`/p/${p.slug}`)}>نسخ الرابط</button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openProductForm(p)}>تعديل</button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openProductForm(p, true)}>نسخ المنتج</button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggleProduct(p)}>{p.active === false ? 'تفعيل' : 'تعطيل'}</button>
+                        <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteProduct(p)}>حذف</button>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </>
@@ -650,6 +845,7 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div className="admin-row-actions">
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => copyLink(`/p/${o.productId}`)}>نسخ الرابط</button>
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggleOffer(o)}>{o.active ? 'تعطيل' : 'تفعيل'}</button>
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => openOfferForm(o)}>تعديل</button>
                       <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteOffer(o)}>حذف</button>

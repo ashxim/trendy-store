@@ -47,6 +47,7 @@ export default async function ProductPage({ params }) {
   const onOffer = isOfferLive(product)
   const compare = (onOffer || (product.oldPrice && product.oldPrice > product.price)) ? product.oldPrice : null
   const pct = discountPercent(product.price, compare)
+  const outOfStock = product.stock != null && Number(product.stock) <= 0
   const cartItem = {
     id: product.id, slug: product.slug, name: product.name, price: product.price,
     image: product.image, kind: 'product',
@@ -83,10 +84,14 @@ export default async function ProductPage({ params }) {
             <p style={{ color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.9 }}>{product.shortDescription}</p>
           )}
 
-          <div className="flex flex-wrap gap-2 mt-4">
-            <Link href={`/p/${product.slug}?order=1`} className="btn btn-primary btn-lg" style={{ flex: 1, minWidth: 170 }}>اطلب الآن — الدفع عند الاستلام</Link>
-            <AddToCartButton item={cartItem} className="btn btn-outline btn-lg">أضف إلى السلة</AddToCartButton>
-          </div>
+          {outOfStock ? (
+            <div className="mt-4"><span className="badge badge-danger">نفد المخزون حاليًا</span></div>
+          ) : (
+            <div className="flex flex-wrap gap-2 mt-4">
+              <BuyNowButton item={cartItem} className="btn btn-primary btn-lg" />
+              <AddToCartButton item={cartItem} className="btn btn-outline btn-lg">أضف إلى السلة</AddToCartButton>
+            </div>
+          )}
 
           {product.benefits.length > 0 && (
             <ul className="benefit-list">
