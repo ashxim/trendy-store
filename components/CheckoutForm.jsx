@@ -7,6 +7,7 @@ import { useStore } from '@/components/StoreProvider'
 import { readTracking } from '@/components/TrackingCapture'
 import { loadDeliveryBase, loadCommunes, wilayaName, desksForWilaya, deskLabel } from '@/lib/delivery-client'
 import { formatDA } from '@/lib/format'
+import { trackPixel } from '@/lib/pixel'
 
 export default function CheckoutForm() {
   const { cart, subtotal, updateQty, removeItem, clearCart, showToast, ready } = useStore()
@@ -81,6 +82,7 @@ export default function CheckoutForm() {
       return
     }
     setSubmitting(true)
+    trackPixel('InitiateCheckout', { value: total, currency: 'DZD', num_items: cart.reduce((s, c) => s + c.qty, 0) })
     const isOffice = method === 'stopdesk'
     const items = cart.map((item) => ({
       name: item.name,
@@ -125,6 +127,7 @@ export default function CheckoutForm() {
       })
       const result = await res.json().catch(() => ({}))
       if (!res.ok || !result.success) throw new Error(result.message || 'فشل إرسال الطلب')
+      trackPixel('Purchase', { value: total, currency: 'DZD', num_items: cart.reduce((s, c) => s + c.qty, 0) })
       clearCart()
       if (result.orderId) {
         router.push(`/order/${result.orderId}`)

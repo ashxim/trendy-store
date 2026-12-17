@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import ProductGallery from '@/components/ProductGallery'
-import AddToCartButton from '@/components/AddToCartButton'
-import BuyNowButton from '@/components/BuyNowButton'
 import ProductCard from '@/components/ProductCard'
-import SmartImage from '@/components/SmartImage'
+import OrderForm from '@/components/OrderForm'
+import PixelTracker from '@/components/PixelTracker'
 import { getProductBySlug, getProducts, isOfferLive } from '@/lib/catalog'
 import { formatDA, discountPercent } from '@/lib/format'
 
@@ -16,9 +15,9 @@ function siteUrl() {
 
 export async function generateMetadata({ params }) {
   const product = await getProductBySlug(params.slug)
-  if (!product) return { title: 'المنتج غير موجود' }
+  if (!product || !product.active) return { title: 'المنتج غير موجود' }
   const title = product.name
-  const description = product.shortDescription || product.short || `تسوق ${product.name} من Skinova. الدفع عند الاستلام والتوصيل لكل الولايات.`
+  const description = product.shortDescription || product.short || `اطلب ${product.name} من Skinova. الدفع عند الاستلام والتوصيل لكل الولايات.`
   const image = product.image ? (product.image.startsWith('http') ? product.image : `${siteUrl()}${product.image}`) : undefined
   return {
     title,
@@ -30,6 +29,12 @@ export async function generateMetadata({ params }) {
       type: 'website',
       url: `${siteUrl()}/p/${product.slug}`,
       images: image ? [{ url: image }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: image ? [image] : undefined,
     },
     other: {
       'product:price:amount': String(product.price),
@@ -48,19 +53,28 @@ export default async function ProductPage({ params }) {
   const compare = (onOffer || (product.oldPrice && product.oldPrice > product.price)) ? product.oldPrice : null
   const pct = discountPercent(product.price, compare)
   const outOfStock = product.stock != null && Number(product.stock) <= 0
-  const cartItem = {
-    id: product.id, slug: product.slug, name: product.name, price: product.price,
-    image: product.image, kind: 'product',
-  }
 
   return (
-    <div className="container section">
+    <div className="container section" style={{ paddingTop: 24 }}>
+      <PixelTracker
+        event="ViewContent"
+        params={{
+          content_ids: [product.id],
+          content_name: product.name,
+          content_type: 'product',
+          value: product.price,
+          currency: 'DZD',
+        }}
+      />
+
       <nav className="text-xs muted mb-4" aria-label="مسار التنقل">
         <Link href="/">الرئيسية</Link> / <Link href="/shop">المتجر</Link> / <span>{product.name}</span>
       </nav>
 
       <div className="product-layout">
-        <ProductGallery images={product.images} name={product.name} />
+        <div>
+          <ProductGallery images={product.images} name={product.name} />
+        </div>
 
         <div>
           {pct > 0 && <span className="badge badge-sale">خصم {pct}%</span>}
@@ -71,6 +85,7 @@ export default async function ProductPage({ params }) {
           <div className="product-price-row">
             <span className="product-price">{formatDA(product.price)}</span>
             {compare && compare > product.price && <span className="product-old">{formatDA(compare)}</span>}
+            {pct > 0 && <span className="offer-save">وفّر {formatDA(compare - product.price)}</span>}
           </div>
 
           {product.reviews && (
@@ -84,17 +99,8 @@ export default async function ProductPage({ params }) {
             <p style={{ color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.9 }}>{product.shortDescription}</p>
           )}
 
-          {outOfStock ? (
-            <div className="mt-4"><span className="badge badge-danger">نفد المخزون حاليًا</span></div>
-          ) : (
-            <div className="flex flex-wrap gap-2 mt-4">
-              <BuyNowButton item={cartItem} className="btn btn-primary btn-lg" />
-              <AddToCartButton item={cartItem} className="btn btn-outline btn-lg">أضف إلى السلة</AddToCartButton>
-            </div>
-          )}
-
           {product.benefits.length > 0 && (
-            <ul className="benefit-list">
+            <ul className="benefit-list" style={{ marginBottom: 20 }}>
               {product.benefits.map((b, i) => (
                 <li key={i}>
                   <span className="badge badge-gradient" style={{ height: 22, width: 22, padding: 0, justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>
@@ -105,6 +111,21 @@ export default async function ProductPage({ params }) {
                 </li>
               ))}
             </ul>
+          )}
+
+          {outOfStock ? (
+            <div className="form-card text-center">
+              <span className="badge badge-danger">نفد المخزون حاليًا</span>
+              <p className="muted mt-4 text-sm">هذا المنتج غير متوفر حاليًا. تصفح منتجات أخرى من المتجر.</p>
+              <Link href="/shop" className="btn btn-outline mt-4">تصفح المتجر</Link>
+            </div>
+          ) : (
+            <OrderForm
+              kind="product"
+              item={{ id: product.id, slug: product.slug, name: product.name, price: product.price, image: product.image }}
+              source="product_landing"
+              landingPath={`/p/${product.slug}`}
+            />
           )}
 
           <div className="trust-grid mt-6" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
@@ -124,6 +145,9 @@ export default async function ProductPage({ params }) {
           </div>
         </section>
       )}
+      <p className="text-center text-xs muted mt-6">
+        <Link href="/" style={{ color: 'var(--brand-purple)', fontWeight: 700 }}>← العودة إلى متجر Skinova</Link>
+      </p>
     </div>
   )
 }

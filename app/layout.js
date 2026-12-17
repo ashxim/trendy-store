@@ -1,4 +1,5 @@
 import './globals.css'
+import MetaPixel from '@/components/MetaPixel'
 
 export const metadata = {
   title: {
@@ -21,7 +22,10 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <MetaPixel />
+        {children}
+      </body>
     </html>
   )
 }

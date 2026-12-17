@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import ProductGallery from '@/components/ProductGallery'
-import AddToCartButton from '@/components/AddToCartButton'
-import BuyNowButton from '@/components/BuyNowButton'
+import OrderForm from '@/components/OrderForm'
+import PixelTracker from '@/components/PixelTracker'
 import { getPackBySlug } from '@/lib/catalog'
 import { formatDA } from '@/lib/format'
 
@@ -14,8 +14,8 @@ function siteUrl() {
 
 export async function generateMetadata({ params }) {
   const pack = await getPackBySlug(params.slug)
-  if (!pack) return { title: 'العرض غير موجود' }
-  const description = pack.shortDescription || pack.description || `اطلب ${pack.title} من Skinova بسعر ${pack.price} د.ج.`
+  if (!pack || !pack.live) return { title: 'العرض غير متوفر' }
+  const description = pack.shortDescription || pack.description || `اطلب ${pack.title} من Skinova بسعر ${pack.price} د.ج. الدفع عند الاستلام.`
   const image = pack.image ? (pack.image.startsWith('http') ? pack.image : `${siteUrl()}${pack.image}`) : undefined
   return {
     title: pack.title,
@@ -27,6 +27,12 @@ export async function generateMetadata({ params }) {
       type: 'website',
       url: `${siteUrl()}/offer/${pack.slug}`,
       images: image ? [{ url: image }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: pack.title,
+      description,
+      images: image ? [image] : undefined,
     },
     other: {
       'product:price:amount': String(pack.price),
@@ -53,27 +59,30 @@ export default async function OfferPage({ params }) {
         </div>
       )
     }
-    if (pack && !pack.notStarted && pack.active) notFound()
     notFound()
   }
 
-  const cartItem = {
-    id: pack.id,
-    slug: pack.slug,
-    name: pack.title,
-    price: pack.price,
-    image: pack.image,
-    kind: 'offer',
-  }
-
   return (
-    <div className="container section">
+    <div className="container section" style={{ paddingTop: 24 }}>
+      <PixelTracker
+        event="ViewContent"
+        params={{
+          content_ids: [pack.id],
+          content_name: pack.title,
+          content_type: 'offer',
+          value: pack.price,
+          currency: 'DZD',
+        }}
+      />
+
       <nav className="text-xs muted mb-4" aria-label="مسار التنقل">
         <Link href="/">الرئيسية</Link> / <Link href="/offers">العروض</Link> / <span>{pack.title}</span>
       </nav>
 
       <div className="product-layout">
-        <ProductGallery images={pack.images} name={pack.title} />
+        <div>
+          <ProductGallery images={pack.images} name={pack.title} />
+        </div>
 
         <div>
           <span className="badge badge-gradient">عرض خاص</span>
@@ -91,26 +100,32 @@ export default async function OfferPage({ params }) {
           )}
 
           {pack.items.length > 0 && (
-            <div className="mt-6">
-              <h2 className="font-display mb-4" style={{ fontSize: 16 }}>ماذا تتضمن الباقة؟</h2>
-              <div className="space-y">
-                {pack.items.map((it, i) => (
-                  <div className="cart-row" key={i}>
-                    <div className="cart-row-info">
-                      <div className="cart-row-name">{it.name}</div>
-                      <div className="cart-row-price">{formatDA(it.unitPrice)} × {it.quantity}</div>
-                    </div>
-                    <strong style={{ whiteSpace: 'nowrap', fontSize: 13.5 }}>{formatDA(it.unitPrice * it.quantity)}</strong>
-                  </div>
-                ))}
+            <div className="summary" style={{ marginBottom: 20 }}>
+              <div style={{ fontWeight: 700, marginBottom: 8, fontSize: 13.5 }}>هذه الباقة تتضمن:</div>
+              {pack.items.map((it, i) => (
+                <div className="sum-row" key={i}>
+                  <span className="sum-label">{it.name} × {it.quantity}</span>
+                  <span className="sum-value">{formatDA(it.unitPrice * it.quantity)}</span>
+                </div>
+              ))}
+              <div className="sum-row">
+                <span className="sum-label">مجموع المنتجات</span>
+                <span className="sum-value">{formatDA(pack.itemsTotal)}</span>
+              </div>
+              <div className="sum-row">
+                <span className="sum-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>سعر العرض</span>
+                <span className="sum-total">{formatDA(pack.price)}</span>
               </div>
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2 mt-6">
-            <BuyNowButton item={cartItem} className="btn btn-primary btn-lg" />
-            <AddToCartButton item={cartItem} className="btn btn-outline btn-lg">أضف إلى السلة</AddToCartButton>
-          </div>
+          <OrderForm
+            kind="offer"
+            item={{ id: pack.id, slug: pack.slug, name: pack.title, price: pack.price, image: pack.image }}
+            offerSlug={pack.slug}
+            source="offer_landing"
+            landingPath={`/offer/${pack.slug}`}
+          />
 
           <div className="trust-grid mt-6" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
             <div className="trust-item"><div className="trust-icon" aria-hidden="true">💵</div><div><div className="trust-title">الدفع عند الاستلام</div><div className="trust-desc">ادفع عند وصول طلبك</div></div></div>
@@ -118,6 +133,10 @@ export default async function OfferPage({ params }) {
           </div>
         </div>
       </div>
+
+      <p className="text-center text-xs muted mt-6">
+        <Link href="/" style={{ color: 'var(--brand-purple)', fontWeight: 700 }}>← العودة إلى متجر Skinova</Link>
+      </p>
     </div>
   )
 }
