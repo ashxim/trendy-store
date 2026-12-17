@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDA, slugify } from '@/lib/format'
+import AdminPacks from '@/components/AdminPacks'
 
 const TOKEN_KEY = 'skinova_admin_token'
 
@@ -522,7 +523,8 @@ export default function AdminPage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-skinova.svg" alt="Skinova" height="28" className="logo" />
         <button type="button" className={`admin-nav-btn ${tab === 'products' ? 'active' : ''}`} onClick={() => setTab('products')}>🛍️ المنتجات</button>
-        <button type="button" className={`admin-nav-btn ${tab === 'offers' ? 'active' : ''}`} onClick={() => setTab('offers')}>🏷️ العروض الخاصة</button>
+        <button type="button" className={`admin-nav-btn ${tab === 'packs' ? 'active' : ''}`} onClick={() => setTab('packs')}>🎁 العروض والباقات</button>
+        <button type="button" className={`admin-nav-btn ${tab === 'offers' ? 'active' : ''}`} onClick={() => setTab('offers')}>🏷️ خصومات المنتجات</button>
         <button type="button" className={`admin-nav-btn ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>📦 الطلبات</button>
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <a href="/" target="_blank" rel="noopener noreferrer" className="admin-nav-btn">↗ فتح المتجر</a>
@@ -772,11 +774,15 @@ export default function AdminPage() {
           </>
         )}
 
+        {tab === 'packs' && (
+          <AdminPacks token={token} products={products} api={api} showToast={showToast} />
+        )}
+
         {tab === 'offers' && (
           <>
             <div className="admin-topbar">
               <div>
-                <h1 className="admin-title">العروض الخاصة</h1>
+                <h1 className="admin-title">خصومات المنتجات</h1>
                 <p className="admin-sub">خصم على منتج واحد: سعر أصلي مشطوب وسعر بيع أقل.</p>
               </div>
               <button type="button" className="btn btn-primary" onClick={() => openOfferForm(null)}>+ إضافة عرض</button>
