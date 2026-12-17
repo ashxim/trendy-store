@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { validateOrder, sanitizeOrder } from '@/utils/validation'
 import { sendTelegramNotification } from '@/services/telegram'
 import { saveToGoogleSheets } from '@/services/googleSheets'
+import { saveOrderToSupabase } from '@/lib/orders'
 
 export async function POST(request) {
   try {
@@ -21,19 +22,26 @@ export async function POST(request) {
     console.log('[API Order] Sanitized order:', JSON.stringify(order))
 
     const results = await Promise.allSettled([
+      saveOrderToSupabase(order),
       sendTelegramNotification(order),
       saveToGoogleSheets(order),
     ])
 
-    const telegramOk = results[0].status === 'fulfilled' && results[0].value
-    const sheetsOk = results[1].status === 'fulfilled' && results[1].value
+    const dbOk = results[0].status === 'fulfilled' && Boolean(results[0].value)
+    const savedOrder = dbOk ? results[0].value : null
+    const telegramOk = results[1].status === 'fulfilled' && results[1].value
+    const sheetsOk = results[2].status === 'fulfilled' && results[2].value
 
+    if (results[0].status === 'rejected') {
+      console.warn('[API Order] Supabase save failed:', results[0].reason?.message || results[0].reason)
+    }
+    console.log('[API Order] Supabase:', dbOk ? 'OK' : 'SKIPPED/FAIL')
     console.log('[API Order] Telegram:', telegramOk ? 'OK' : 'FAIL')
     console.log('[API Order] Google Sheets:', sheetsOk ? 'OK' : 'FAIL')
 
-    if (!telegramOk && !sheetsOk) {
+    if (!dbOk && !telegramOk && !sheetsOk) {
       return NextResponse.json(
-        { success: false, message: 'Both Telegram and Google Sheets failed' },
+        { success: false, message: 'Order could not be saved or sent' },
         { status: 500 }
       )
     }
@@ -41,6 +49,8 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       message: 'Order received successfully',
+      orderId: savedOrder ? savedOrder.id : null,
+      orderNumber: savedOrder ? savedOrder.orderNumber : null,
     })
   } catch (error) {
     console.error('[API Order] Error:', error.message)
