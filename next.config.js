@@ -1,10 +1,18 @@
 /** @type {import('next').NextConfig} */
+const supabaseHost = (() => {
+  try {
+    return new URL(process.env.SUPABASE_URL).hostname
+  } catch (e) {
+    return null
+  }
+})()
+
 const nextConfig = {
-  async rewrites() {
-    return [
-      { source: '/', destination: '/index.html' },
-      { source: '/admin', destination: '/admin.html' },
-    ]
+  images: {
+    remotePatterns: [
+      ...(supabaseHost ? [{ protocol: 'https', hostname: supabaseHost }] : []),
+      { protocol: 'https', hostname: '**.supabase.co' },
+    ],
   },
 }
 

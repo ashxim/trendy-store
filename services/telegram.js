@@ -3,7 +3,7 @@ const TELEGRAM_API = 'https://api.telegram.org/bot'
 function formatMessage(order) {
   const lines = [
     '--------------------------------',
-    '🔥 NEW ORDER - Trendy Store',
+    '🔥 NEW ORDER - Skinova',
     '--------------------------------',
     '',
     `👤 Customer: ${order.customerName}`,
@@ -33,6 +33,10 @@ function formatMessage(order) {
   lines.push(`💵 Total: ${Number(order.totalPrice).toLocaleString()} DA`)
   lines.push('')
   lines.push(`📦 Status: ${order.orderStatus}`)
+  if (order.offerSlug) lines.push(`🎁 Offer: ${order.offerSlug}`)
+  const tracking = order.tracking || {}
+  const ad = ['utm_source', 'utm_campaign', 'fbclid'].filter((k) => tracking[k]).map((k) => `${k}=${tracking[k]}`)
+  if (ad.length) lines.push(`📣 Ad: ${ad.join(' · ')}`)
   lines.push('')
   lines.push(`🕒 Date: ${new Date(order.orderDate).toLocaleString('en-DZ')}`)
   lines.push('--------------------------------')
