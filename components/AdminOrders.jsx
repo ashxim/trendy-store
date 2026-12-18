@@ -231,11 +231,21 @@ export default function AdminOrders({ token, api, showToast }) {
     try {
       const res = await api('/api/shipping/label?orderId=' + encodeURIComponent(o.id))
       const json = await res.json().catch(() => ({}))
-      if (!res.ok || !json.ok || !json.url) {
+      if (!res.ok || !json.ok || (!json.url && !json.pdfBase64)) {
         showToast(json.error || 'طباعة الملصق غير متاحة.', 'error')
         return
       }
-      window.open(json.url, '_blank', 'noopener,noreferrer')
+      if (json.url) {
+        window.open(json.url, '_blank', 'noopener,noreferrer')
+      } else {
+        const binary = atob(json.pdfBase64)
+        const bytes = new Uint8Array(binary.length)
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+        const blob = new Blob([bytes], { type: json.contentType || 'application/pdf' })
+        const blobUrl = URL.createObjectURL(blob)
+        window.open(blobUrl, '_blank', 'noopener,noreferrer')
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+      }
     } catch (e) {
       showToast('فشل جلب ملصق الشحن.', 'error')
     } finally {

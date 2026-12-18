@@ -11,23 +11,26 @@ Common interface in `lib/shipping/index.js`:
 
 ## Current modes
 
-- `SHIPPING_CARRIER=manual` (default): no API call. Orders go to `ready_to_ship`
-  locally so the dashboard flow works. Status sync is a no-op.
+- `ecotrack` (Delivery Express): used automatically when `DELIVERY_API_URL` and
+  `DELIVERY_API_TOKEN` are set. `createShipment` calls `POST /api/v1/create/order`
+  and saves the tracking number. `getStatus` reads `GET /api/v1/get/tracking/info`.
+  `getLabel` downloads the PDF from `GET /api/v1/get/order/label`. To force manual
+  mode set `SHIPPING_CARRIER=manual`.
+- `manual`: no API call. Orders go to `ready_to_ship` locally so the dashboard
+  flow works. Status sync is a no-op.
 - `SHIPPING_CARRIER=<name>` without an adapter file: returns
-  `CARRIER_ADAPTER_NOT_READY`. This is intentional: endpoints are never guessed.
+  `CARRIER_ADAPTER_NOT_READY`.
 
-## Adding the real carrier
+## Adding another carrier
 
-1. Wait for the carrier API documentation and credentials.
-2. Put credentials in environment variables only (for example `CARRIER_API_URL`,
-   `CARRIER_API_KEY`, `CARRIER_API_SECRET`). Never put secrets in code.
-3. Create `lib/shipping/carriers/<name>.js` with the four methods above.
-4. Register it in `ADAPTERS` in `lib/shipping/index.js`.
-5. Set `SHIPPING_CARRIER=<name>`.
-6. If the carrier sends webhooks: set `CARRIER_WEBHOOK_SECRET`, give the URL
+1. Put credentials in environment variables only. Never put secrets in code.
+2. Create `lib/shipping/carriers/<name>.js` with the four methods above.
+3. Register it in `ADAPTERS` in `lib/shipping/index.js`.
+4. Set `SHIPPING_CARRIER=<name>`.
+5. If the carrier sends webhooks: set `CARRIER_WEBHOOK_SECRET`, give the URL
    `https://<site>/api/shipping/webhook` to the carrier.
-7. Otherwise the Vercel Cron job (`/api/shipping/sync`) refreshes in-transit
-   orders every 4 hours. Manual refresh works from the orders dashboard.
+6. The Vercel Cron job (`/api/shipping/sync`, daily on Hobby) refreshes in-transit
+   orders. Manual refresh works from the orders dashboard.
 
 ## Status mapping
 

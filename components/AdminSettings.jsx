@@ -78,8 +78,8 @@ export default function AdminSettings({ token, api, showToast }) {
       <div className="admin-card mb-4">
         <h2 className="font-display" style={{ fontSize: 16 }}>ربط شركة التوصيل</h2>
         <ul className="text-sm muted mt-2" style={{ lineHeight: 1.9, paddingInlineStart: 18 }}>
-          <li>الوضع الحالي افتراضيًا: <b>manual</b> — الطلبات المؤكدة تُعلَّم «جاهز للإرسال» محليًا دون اتصال بالشركة.</li>
-          <li>عند وصول وثائق API والبيانات السرية: تُضاف كمتغيرات بيئة فقط (مثل <span dir="ltr">SHIPPING_CARRIER</span> وبيانات الاعتماد)، ثم يُضاف ملف المحوّل في <span dir="ltr">lib/shipping/carriers/</span>.</li>
+          <li>ربط Delivery Express (Ecotrack): عند ضبط <span dir="ltr">DELIVERY_API_URL</span> و<span dir="ltr">DELIVERY_API_TOKEN</span> يتم استخدام API تلقائيًا. زر «إرسال للشركة» ينشئ شحنة حقيقية ويعيد رقم التتبع.</li>
+          <li>يمكن تحديد المحوّل يدويًا عبر <span dir="ltr">SHIPPING_CARRIER=ecotrack</span>، أو <span dir="ltr">manual</span> للعمل دون API.</li>
           <li>يمكن استقبال تحديثات الحالة عبر Webhook (<span dir="ltr">/api/shipping/webhook</span>) مع <span dir="ltr">CARRIER_WEBHOOK_SECRET</span>، أو عبر المزامنة الدورية (Vercel Cron) وزر «تحديث الحالات» في صفحة الطلبات.</li>
           <li>الطلبات المرسلة لا يمكن إرسالها مرتين: يُحفظ رقم التتبع ومرجع الشركة ويُقفل الطلب أثناء الإرسال.</li>
         </ul>
@@ -89,7 +89,7 @@ export default function AdminSettings({ token, api, showToast }) {
         <h2 className="font-display" style={{ fontSize: 16 }}>متغيرات البيئة (الأسماء فقط)</h2>
         <div className="text-xs muted mt-2" style={{ lineHeight: 2 }}>
           <div dir="ltr" style={{ textAlign: 'start' }}>TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID · TELEGRAM_MESSAGE_THREAD_ID · TELEGRAM_ALLOWED_USER_IDS · TELEGRAM_WEBHOOK_SECRET</div>
-          <div dir="ltr" style={{ textAlign: 'start' }}>NEXT_PUBLIC_WHATSAPP_NUMBER · DEFAULT_PARCEL_WEIGHT_KG · SHIPPING_CARRIER · CARRIER_WEBHOOK_SECRET · CRON_SECRET</div>
+          <div dir="ltr" style={{ textAlign: 'start' }}>DELIVERY_API_URL · DELIVERY_API_TOKEN · NEXT_PUBLIC_WHATSAPP_NUMBER · DEFAULT_PARCEL_WEIGHT_KG · SHIPPING_CARRIER · CARRIER_WEBHOOK_SECRET · CRON_SECRET</div>
           <div dir="ltr" style={{ textAlign: 'start' }}>NEXT_PUBLIC_SITE_URL</div>
         </div>
         <p className="text-xs muted mt-2">لا تضع أي مفاتيح سرية داخل الكود أو المستودع.</p>

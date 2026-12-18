@@ -109,10 +109,10 @@ Template columns with no matching store field are left empty: `telephone 2`, `po
 ### Connect the carrier
 
 1. Run the SQL migration `20261218000004_lifecycle_shipping_accounting.sql`.
-2. Add the carrier credentials as environment variables only (never in code or the repository).
-3. Create an adapter at `lib/shipping/carriers/<name>.js` with `createShipment`, `getStatus`, `cancelShipment`, `getLabel` (see `lib/shipping/README.md`), register it in `lib/shipping/index.js`, and set `SHIPPING_CARRIER=<name>`.
-4. Set `CARRIER_WEBHOOK_SECRET` and give the carrier `https://<site>/api/shipping/webhook` if it supports webhooks. Otherwise Vercel Cron (`/api/shipping/sync`, every 4 hours) and the **تحديث الحالات** button keep statuses fresh.
-5. Until the adapter exists, `SHIPPING_CARRIER=manual` marks confirmed orders as **جاهز للإرسال** locally without contacting any carrier.
+2. Set `DELIVERY_API_URL` and `DELIVERY_API_TOKEN` in `.env.local` and on Vercel. The real Delivery Express (Ecotrack) adapter at `lib/shipping/carriers/ecotrack.js` is then used automatically.
+3. **إرسال للشركة** calls `POST /api/v1/create/order` with the order details and saves the returned tracking number. **تحديث الحالة** calls `GET /api/v1/get/tracking/info`. **ملصق** downloads the PDF label from `GET /api/v1/get/order/label`.
+4. Optional: set `SHIPPING_CARRIER=ecotrack` to force the API adapter, or `SHIPPING_CARRIER=manual` to mark confirmed orders as **جاهز للإرسال** locally without contacting the carrier.
+5. Optional: set `CARRIER_WEBHOOK_SECRET` if you use `/api/shipping/webhook`. Vercel Cron (`/api/shipping/sync`) and the **تحديث الحالات** button also refresh statuses.
 
 ### Order workflow
 
