@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { STORE_PHONE_DISPLAY, STORE_PHONE_TEL, whatsappUrl } from '@/lib/siteConfig'
 
 export default function Footer() {
   return (
@@ -26,6 +27,8 @@ export default function Footer() {
             <span>الدفع عند الاستلام</span>
             <span>توصيل لكل الولايات</span>
             <span>سنتصل بك لتأكيد الطلب</span>
+            <a href={STORE_PHONE_TEL} dir="ltr" style={{ textAlign: 'start' }}>📞 {STORE_PHONE_DISPLAY}</a>
+            <a href={whatsappUrl('مرحبًا، أريد الاستفسار عن منتجات Skinova')} target="_blank" rel="noopener noreferrer">💬 واتساب</a>
           </div>
         </div>
       </div>

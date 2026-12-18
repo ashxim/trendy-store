@@ -30,8 +30,9 @@ function fromDb(c) {
   }
 }
 
-export async function GET() {
+export async function GET(request) {
   if (!isSupabaseConfigured()) return notConfigured()
+  const isAdmin = isAuthorized(request)
   try {
     const { data, error } = await supabaseAdmin
       .from('categories')
@@ -39,7 +40,10 @@ export async function GET() {
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true })
     if (error) throw new Error(error.message)
-    return NextResponse.json({ categories: (data || []).map(fromDb) })
+    let list = (data || []).map(fromDb)
+    /* Public callers only see active categories; the dashboard sees all. */
+    if (!isAdmin) list = list.filter((c) => c.active)
+    return NextResponse.json({ categories: list })
   } catch (error) {
     console.error('[API Categories] GET error:', error.message)
     return NextResponse.json({ error: 'Failed to load categories' }, { status: 500 })

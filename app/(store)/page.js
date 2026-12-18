@@ -4,7 +4,7 @@ import ProductCard from '@/components/ProductCard'
 import Reveal from '@/components/Reveal'
 import { getProducts, getCategories, getPacks, getLiveProductOffers } from '@/lib/catalog'
 import { FEEDBACK_IMAGES, REVIEW_QUOTES } from '@/lib/feedbacks'
-import { formatDA } from '@/lib/format'
+import Price, { PriceText, DiscountBadge } from '@/components/Price'
 
 export const dynamic = 'force-dynamic'
 
@@ -156,15 +156,14 @@ export default async function HomePage() {
                   <article className="offer-card">
                     <Link href={`/offer/${pack.slug}`} className="offer-media">
                       <SmartImage src={pack.image} alt={pack.title} sizes="(max-width: 768px) 90vw, 33vw" />
-                      {pack.discountPct > 0 && <span className="badge badge-gradient" style={{ position: 'absolute', top: 12, insetInlineStart: 12 }}>-{pack.discountPct}%</span>}
+                      {pack.discountPct > 0 && <DiscountBadge percent={pack.discountPct} className="badge badge-gradient" />}
                     </Link>
                     <div className="offer-body">
                       <Link href={`/offer/${pack.slug}`} className="offer-title">{pack.title}</Link>
                       <p className="offer-desc">{pack.shortDescription || pack.items.map((it) => `${it.name} ×${it.quantity}`).join(' + ')}</p>
-                      <div className="offer-price-row">
-                        <span className="offer-price">{formatDA(pack.price)}</span>
-                        {pack.originalPrice > pack.price && <span className="offer-old">{formatDA(pack.originalPrice)}</span>}
-                        {pack.savings > 0 && <span className="offer-save">وفّر {formatDA(pack.savings)}</span>}
+                      <div className="offer-price-wrap">
+                        <Price className="offer-price-row" nowClassName="offer-price" oldClassName="offer-old" value={pack.price} compare={pack.originalPrice} />
+                        {pack.savings > 0 && <span className="offer-save">وفّر <PriceText value={pack.savings} /></span>}
                       </div>
                       <Link href={`/offer/${pack.slug}`} className="btn btn-primary btn-block mt-2">اطلب العرض الآن</Link>
                     </div>
@@ -178,15 +177,12 @@ export default async function HomePage() {
                     <article className="offer-card">
                       <Link href={`/p/${p.slug}`} className="offer-media">
                         <SmartImage src={p.image} alt={p.name} sizes="(max-width: 768px) 90vw, 33vw" />
-                        {pct > 0 && <span className="badge badge-sale" style={{ position: 'absolute', top: 12, insetInlineStart: 12 }}>-{pct}%</span>}
+                        {pct > 0 && <DiscountBadge percent={pct} />}
                       </Link>
                       <div className="offer-body">
                         <Link href={`/p/${p.slug}`} className="offer-title">{p.name}</Link>
                         <p className="offer-desc">{p.shortDescription}</p>
-                        <div className="offer-price-row">
-                          <span className="offer-price">{formatDA(p.price)}</span>
-                          {p.oldPrice > p.price && <span className="offer-old">{formatDA(p.oldPrice)}</span>}
-                        </div>
+                        <Price className="offer-price-row" nowClassName="offer-price" oldClassName="offer-old" value={p.price} compare={p.oldPrice} />
                         <Link href={`/p/${p.slug}`} className="btn btn-primary btn-block mt-2">اطلب الآن</Link>
                       </div>
                     </article>

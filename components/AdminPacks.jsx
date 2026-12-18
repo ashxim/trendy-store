@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { formatDA, slugify } from '@/lib/format'
+import { slugify } from '@/lib/format'
+import { formatPrice } from '@/lib/formatPrice'
+import { PriceText } from '@/components/Price'
 
 function compressImage(file) {
   return new Promise((resolve) => {
@@ -38,6 +40,7 @@ export default function AdminPacks({ token, products, api, showToast }) {
   const [items, setItems] = useState([]) // [{ productId, quantity }]
   const [pickProduct, setPickProduct] = useState('')
   const [pickQty, setPickQty] = useState(1)
+  const [pickSearch, setPickSearch] = useState('')
   const [images, setImages] = useState([])
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -88,6 +91,7 @@ export default function AdminPacks({ token, products, api, showToast }) {
     }
     setPickProduct('')
     setPickQty(1)
+    setPickSearch('')
     setPanel(true)
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -234,13 +238,29 @@ export default function AdminPacks({ token, products, api, showToast }) {
             <div className="field" style={{ gridColumn: '1 / -1' }}>
               <label>المنتجات المشمولة *</label>
               <div className="flex gap-2 flex-wrap">
-                <select value={pickProduct} onChange={(e) => setPickProduct(e.target.value)} style={{ flex: 1, minWidth: 180 }}>
+                <input
+                  type="search"
+                  value={pickSearch}
+                  onChange={(e) => setPickSearch(e.target.value)}
+                  placeholder="ابحث عن منتج..."
+                  style={{ flex: 1, minWidth: 160 }}
+                />
+                <select value={pickProduct} onChange={(e) => setPickProduct(e.target.value)} style={{ flex: 2, minWidth: 200 }}>
                   <option value="">— اختر منتجًا —</option>
-                  {products.map((p) => <option key={p.id} value={p.id}>{p.short || p.name} — {formatDA(p.price)}</option>)}
+                  {products
+                    .filter((p) => {
+                      const q = pickSearch.trim().toLowerCase()
+                      if (!q) return true
+                      return (p.name || '').toLowerCase().includes(q) || (p.short || '').toLowerCase().includes(q) || (p.slug || '').toLowerCase().includes(q)
+                    })
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>{p.short || p.name} — {formatPrice(p.price)}</option>
+                    ))}
                 </select>
                 <input type="number" min="1" value={pickQty} onChange={(e) => setPickQty(e.target.value)} style={{ width: 80 }} aria-label="الكمية" />
                 <button type="button" className="btn btn-ghost btn-sm" onClick={addItem}>+ إضافة</button>
               </div>
+              <p className="text-xs muted mt-2">يمكنك دمج عدة منتجات في باقة واحدة. إضافة نفس المنتج مرتين تزيد كميته تلقائيًا.</p>
               {items.length > 0 && (
                 <div className="space-y mt-4">
                   {items.map((it, idx) => {
@@ -249,14 +269,14 @@ export default function AdminPacks({ token, products, api, showToast }) {
                       <div className="cart-row" key={it.productId}>
                         <div className="cart-row-info">
                           <div className="cart-row-name">{p ? (p.short || p.name) : it.productId}</div>
-                          <div className="cart-row-price">{formatDA(p?.price || 0)} × {it.quantity}</div>
+                          <div className="cart-row-price"><PriceText value={p?.price || 0} /> × {it.quantity}</div>
                         </div>
                         <div className="qty-control">
                           <button type="button" onClick={() => setItems((prev) => prev.map((x, i) => i === idx ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))}>−</button>
                           <span>{it.quantity}</span>
                           <button type="button" onClick={() => setItems((prev) => prev.map((x, i) => i === idx ? { ...x, quantity: x.quantity + 1 } : x))}>+</button>
                         </div>
-                        <strong style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{formatDA((p?.price || 0) * it.quantity)}</strong>
+                        <strong style={{ whiteSpace: 'nowrap', fontSize: 13 }}><PriceText value={(p?.price || 0) * it.quantity} /></strong>
                         <button type="button" className="link-danger" onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}>إزالة</button>
                       </div>
                     )
@@ -264,13 +284,14 @@ export default function AdminPacks({ token, products, api, showToast }) {
                 </div>
               )}
               <div className="summary mt-4">
-                <div className="sum-row"><span className="sum-label">مجموع المنتجات</span><span className="sum-value">{formatDA(itemsTotal)}</span></div>
-                <div className="sum-row"><span className="sum-label">سعر العرض</span><span className="sum-value">{formatDA(offerPrice)}</span></div>
+                <div className="sum-row"><span className="sum-label">مجموع المنتجات</span><span className="sum-value"><PriceText value={itemsTotal} /></span></div>
+                <div className="sum-row"><span className="sum-label">سعر العرض</span><span className="sum-value"><PriceText value={offerPrice} /></span></div>
                 <div className="sum-row">
                   <span className="sum-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>التوفير</span>
-                  <span className="sum-total">{savings > 0 ? `${formatDA(savings)} (${pct}%-)` : '—'}</span>
+                  <span className="sum-total">{savings > 0 ? <><PriceText value={savings} /> (<bdi dir="ltr">-{pct}%</bdi>)</> : '—'}</span>
                 </div>
               </div>
+              <p className="text-xs muted mt-2">الباقة تُسجَّل في الطلبات كطلب باقة/عرض، منفصلة عن مبيعات المنتجات الفردية.</p>
             </div>
 
             <div className="field" style={{ gridColumn: '1 / -1' }}>
@@ -330,13 +351,13 @@ export default function AdminPacks({ token, products, api, showToast }) {
               <div className="admin-row-info">
                 <div className="flex items-center gap-2 flex-wrap">
                   <strong style={{ fontSize: 14 }}>{pack.title}</strong>
-                  {pack.discountPct > 0 && <span className="badge badge-sale">-{pack.discountPct}%</span>}
+                  {pack.discountPct > 0 && <span className="badge badge-sale"><bdi dir="ltr">-{pack.discountPct}%</bdi></span>}
                   {pack.expired ? <span className="badge badge-muted">منتهي</span> : pack.notStarted ? <span className="badge badge-muted">لم يبدأ</span> : !pack.active ? <span className="badge badge-muted">معطّل</span> : <span className="badge badge-success">مفعّل</span>}
                 </div>
                 <div className="text-xs muted mt-2">
-                  <strong style={{ color: 'var(--brand-purple)' }}>{formatDA(pack.price)}</strong>
-                  {pack.originalPrice > pack.price && <s style={{ marginInlineStart: 6 }}>{formatDA(pack.originalPrice)}</s>}
-                  {pack.savings > 0 && <span> · وفّر {formatDA(pack.savings)}</span>}
+                  <strong style={{ color: 'var(--brand-purple)' }}><PriceText value={pack.price} /></strong>
+                  {pack.originalPrice > pack.price && <s style={{ marginInlineStart: 6 }}><PriceText value={pack.originalPrice} /></s>}
+                  {pack.savings > 0 && <span> · وفّر <PriceText value={pack.savings} /></span>}
                   <span> · {pack.items.map((it) => `${it.name} ×${it.quantity}`).join(' + ')}</span>
                 </div>
                 <div className="text-xs muted" dir="ltr" style={{ textAlign: 'start' }}>/offer/{pack.slug}</div>

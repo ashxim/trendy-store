@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase'
-import { formatDA } from '@/lib/format'
+import { PriceText } from '@/components/Price'
+import WhatsAppButton from '@/components/WhatsAppButton'
+import { STORE_PHONE_DISPLAY, STORE_PHONE_TEL } from '@/lib/siteConfig'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'تأكيد الطلب', robots: { index: false } }
@@ -69,18 +71,24 @@ export default async function OrderConfirmationPage({ params }) {
           {items.map((it, i) => (
             <div className="sum-row" key={i}>
               <span className="sum-label">{it.name} × {it.quantity}</span>
-              <span className="sum-value">{formatDA(it.subtotal)}</span>
+              <span className="sum-value"><PriceText value={it.subtotal} /></span>
             </div>
           ))}
-          <div className="sum-row"><span className="sum-label">المنتجات</span><span className="sum-value">{formatDA(order.product_price)}</span></div>
-          <div className="sum-row"><span className="sum-label">التوصيل</span><span className="sum-value">{formatDA(order.delivery_price)}</span></div>
-          <div className="sum-row"><span className="sum-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>الإجمالي</span><span className="sum-total">{formatDA(order.total_price)}</span></div>
+          <div className="sum-row"><span className="sum-label">المنتجات</span><span className="sum-value"><PriceText value={order.product_price} /></span></div>
+          <div className="sum-row"><span className="sum-label">التوصيل</span><span className="sum-value"><PriceText value={order.delivery_price} /></span></div>
+          <div className="sum-row"><span className="sum-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>الإجمالي</span><span className="sum-total"><PriceText value={order.total_price} /></span></div>
         </div>
 
         <p className="text-sm muted mt-4">
           {order.customer_name} · {order.wilaya}{order.commune ? ` · ${order.commune}` : ''}
         </p>
         <Link href="/shop" className="btn btn-primary mt-6">متابعة التسوق</Link>
+        <p className="text-xs muted mt-4">
+          لأي استفسار: <a href={STORE_PHONE_TEL} dir="ltr" style={{ fontWeight: 700, color: 'var(--ink)' }}>{STORE_PHONE_DISPLAY}</a>
+        </p>
+        <div className="mt-4">
+          <WhatsAppButton className="btn btn-outline btn-sm" label="تواصل معنا على واتساب" message={`مرحبًا، لدي استفسار عن الطلب ${order.order_number}`} />
+        </div>
       </div>
     </div>
   )

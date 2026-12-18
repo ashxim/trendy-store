@@ -4,18 +4,22 @@ import ProductGallery from '@/components/ProductGallery'
 import OrderForm from '@/components/OrderForm'
 import PixelTracker from '@/components/PixelTracker'
 import { getPackBySlug } from '@/lib/catalog'
-import { formatDA } from '@/lib/format'
+import Price, { PriceText, DiscountBadge } from '@/components/Price'
+import MobileOrderBar from '@/components/MobileOrderBar'
+import WhatsAppButton from '@/components/WhatsAppButton'
+import { formatPrice } from '@/lib/formatPrice'
 
 export const dynamic = 'force-dynamic'
 
 function siteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
+  const base = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '')
+  return base.replace(/\/$/, '')
 }
 
 export async function generateMetadata({ params }) {
   const pack = await getPackBySlug(params.slug)
   if (!pack || !pack.live) return { title: 'العرض غير متوفر' }
-  const description = pack.shortDescription || pack.description || `اطلب ${pack.title} من Skinova بسعر ${pack.price} د.ج. الدفع عند الاستلام.`
+  const description = pack.shortDescription || pack.description || `اطلب ${pack.title} من Skinova بسعر ${formatPrice(pack.price)}. الدفع عند الاستلام.`
   const image = pack.image ? (pack.image.startsWith('http') ? pack.image : `${siteUrl()}${pack.image}`) : undefined
   return {
     title: pack.title,
@@ -86,13 +90,12 @@ export default async function OfferPage({ params }) {
 
         <div>
           <span className="badge badge-gradient">عرض خاص</span>
-          {pack.discountPct > 0 && <span className="badge badge-sale" style={{ marginInlineStart: 6 }}>خصم {pack.discountPct}%</span>}
+          {pack.discountPct > 0 && <DiscountBadge percent={pack.discountPct} prefix="خصم " className="badge badge-sale" />}
           <h1 className="product-title mt-2">{pack.title}</h1>
 
-          <div className="product-price-row">
-            <span className="product-price">{formatDA(pack.price)}</span>
-            {pack.originalPrice > pack.price && <span className="product-old">{formatDA(pack.originalPrice)}</span>}
-            {pack.savings > 0 && <span className="offer-save">وفّر {formatDA(pack.savings)}</span>}
+          <div className="product-price-wrap">
+            <Price className="product-price-row" nowClassName="product-price" oldClassName="product-old" value={pack.price} compare={pack.originalPrice} />
+            {pack.savings > 0 && <span className="offer-save">وفّر <PriceText value={pack.savings} /></span>}
           </div>
 
           {(pack.description || pack.shortDescription) && (
@@ -105,19 +108,27 @@ export default async function OfferPage({ params }) {
               {pack.items.map((it, i) => (
                 <div className="sum-row" key={i}>
                   <span className="sum-label">{it.name} × {it.quantity}</span>
-                  <span className="sum-value">{formatDA(it.unitPrice * it.quantity)}</span>
+                  <span className="sum-value"><PriceText value={it.unitPrice * it.quantity} /></span>
                 </div>
               ))}
               <div className="sum-row">
                 <span className="sum-label">مجموع المنتجات</span>
-                <span className="sum-value">{formatDA(pack.itemsTotal)}</span>
+                <span className="sum-value"><PriceText value={pack.itemsTotal} /></span>
               </div>
               <div className="sum-row">
                 <span className="sum-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>سعر العرض</span>
-                <span className="sum-total">{formatDA(pack.price)}</span>
+                <span className="sum-total"><PriceText value={pack.price} /></span>
               </div>
             </div>
           )}
+
+          <div className="product-wa-row">
+            <WhatsAppButton
+              className="btn btn-outline btn-block"
+              label="اسأل عن العرض على واتساب"
+              message={`مرحبًا، أريد طلب ${pack.title}\n${siteUrl()}/offer/${pack.slug}`}
+            />
+          </div>
 
           <OrderForm
             kind="offer"
@@ -137,6 +148,7 @@ export default async function OfferPage({ params }) {
       <p className="text-center text-xs muted mt-6">
         <Link href="/" style={{ color: 'var(--brand-purple)', fontWeight: 700 }}>← العودة إلى متجر Skinova</Link>
       </p>
+      <MobileOrderBar price={pack.price} compare={pack.originalPrice} label="اطلب العرض" />
     </div>
   )
 }

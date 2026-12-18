@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { readTracking } from '@/components/TrackingCapture'
-import { loadDeliveryBase, loadCommunes, wilayaName, desksForWilaya, deskLabel } from '@/lib/delivery-client'
-import { formatDA } from '@/lib/format'
+import { loadDeliveryBase, loadCommunes, wilayaName, desksForWilaya, deskLabel, whatsappOrderUrl, UNSUPPORTED_WILAYA_NOTE } from '@/lib/delivery-client'
+import { PriceText } from '@/components/Price'
+import { formatPrice } from '@/lib/formatPrice'
 import { trackPixel } from '@/lib/pixel'
 
 const TRACK_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid']
@@ -40,6 +41,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
   const [deliveryError, setDeliveryError] = useState('')
   const [communes, setCommunes] = useState([])
   const [communesLoading, setCommunesLoading] = useState(false)
+  const wilaya = delivery.wilayas.find((w) => String(w.wilaya_id) === String(wilayaId))
 
   useEffect(() => {
     let alive = true
@@ -54,7 +56,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
   }, [])
 
   useEffect(() => {
-    if (!wilayaId || method !== 'home') { setCommunes([]); return }
+    if (!wilayaId || method !== 'home' || wilaya?.supported === false) { setCommunes([]); return }
     let alive = true
     setCommunesLoading(true)
     loadCommunes(wilayaId).then((list) => {
@@ -63,11 +65,11 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
       setCommunesLoading(false)
     })
     return () => { alive = false }
-  }, [wilayaId, method])
+  }, [wilayaId, method, wilaya?.supported])
 
-  const wilaya = delivery.wilayas.find((w) => String(w.wilaya_id) === String(wilayaId))
   const fee = delivery.fees[wilayaId] || { home: 0, stopdesk: 0 }
-  const feeKnown = Object.keys(delivery.fees).length > 0 && wilaya
+  const unsupported = Boolean(wilaya && wilaya.supported === false)
+  const feeKnown = Object.keys(delivery.fees).length > 0 && wilaya && !unsupported
   const deliveryPrice = feeKnown ? Number(method === 'home' ? fee.home : fee.stopdesk) || 0 : 0
   const desks = useMemo(() => desksForWilaya(delivery.desks, wilayaId), [delivery.desks, wilayaId])
   const selectedDesk = desks.find((d) => d.name === deskName) || null
@@ -93,6 +95,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
     if (fullName.trim().length < 3) e.fullName = true
     if (phone.replace(/\D/g, '').length < 8) e.phone = true
     if (!wilayaId || !wilaya) e.wilaya = true
+    if (unsupported) e.wilaya = true
     if (method === 'home' && !commune) e.commune = true
     if (method === 'stopdesk' && !deskName) e.desk = true
     if (method === 'home' && address.trim().length < 5) e.address = true
@@ -153,7 +156,12 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
         body: JSON.stringify(payload),
       })
       const result = await res.json().catch(() => ({}))
-      if (!res.ok || !result.success) throw new Error(result.message || 'order failed')
+      if (!res.ok || !result.success) {
+        const err = new Error(result.message || 'order failed')
+        if (result.code === 'ITEM_UNAVAILABLE') err.userMessage = result.message
+        else if (res.status === 429) err.userMessage = 'عدد كبير من الطلبات. حاول مجددًا بعد قليل.'
+        throw err
+      }
       trackPixel('Purchase', {
         content_ids: [item.id],
         content_name: item.name,
@@ -164,7 +172,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
       })
       router.push(result.orderId ? `/order/${result.orderId}` : '/order/success')
     } catch (err) {
-      setSubmitError('تعذر إرسال الطلب. تحقق من اتصالك وحاول مجددًا.')
+      setSubmitError(err?.userMessage || 'تعذر إرسال الطلب. تحقق من اتصالك وحاول مجددًا.')
       setSubmitting(false)
     }
   }
@@ -224,10 +232,16 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
         <select id="lf-wilaya" value={wilayaId} onChange={(e) => { setWilayaId(e.target.value); setCommune(''); setDeskName('') }}>
           <option value="">{delivery.wilayas.length ? 'اختر ولايتك' : 'جارٍ التحميل...'}</option>
           {delivery.wilayas.map((w) => (
-            <option key={w.wilaya_id} value={w.wilaya_id}>{wilayaName(w)}</option>
+            <option key={w.wilaya_id} value={w.wilaya_id}>{wilayaName(w)}{w.supported === false ? ' — غير متاح حاليًا' : ''}</option>
           ))}
         </select>
         <div className="err-msg">الرجاء اختيار الولاية.</div>
+        {unsupported && (
+          <div className="text-xs" role="alert" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--warning-soft, #fff7e6)', color: 'var(--ink)', lineHeight: 1.8 }}>
+            <p>{UNSUPPORTED_WILAYA_NOTE}</p>
+            <a href={whatsappOrderUrl(`مرحبًا، أريد طلب ${item.name}`)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand-pink)', fontWeight: 700, textDecoration: 'underline' }}>راسلنا على واتساب</a>
+          </div>
+        )}
         {deliveryError && <p className="text-xs" style={{ color: 'var(--warning)', marginTop: 6 }}>{deliveryError}</p>}
       </div>
 
@@ -269,22 +283,22 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
       <div className="summary" style={{ marginBottom: 14 }}>
         <div className="sum-row">
           <span className="sum-label">{item.name} × {qty}</span>
-          <span className="sum-value">{formatDA(subtotal)}</span>
+          <span className="sum-value"><PriceText value={subtotal} /></span>
         </div>
         <div className="sum-row">
           <span className="sum-label">التوصيل</span>
-          <span className="sum-value">{feeKnown ? formatDA(deliveryPrice) : 'اختر الولاية'}</span>
+          <span className="sum-value">{unsupported ? 'غير متاح' : feeKnown ? <PriceText value={deliveryPrice} /> : 'اختر الولاية'}</span>
         </div>
         <div className="sum-row">
           <span className="sum-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>الإجمالي</span>
-          <span className="sum-total">{formatDA(feeKnown ? total : subtotal)}</span>
+          <span className="sum-total"><PriceText value={feeKnown ? total : subtotal} /></span>
         </div>
       </div>
 
       {submitError && <p className="text-sm mb-4" style={{ color: 'var(--danger)' }}>{submitError}</p>}
 
-      <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
-        {submitting ? 'جارٍ إرسال الطلب...' : `اطلب الآن — ${formatDA(feeKnown ? total : subtotal)}`}
+      <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting || unsupported}>
+        {submitting ? 'جارٍ إرسال الطلب...' : unsupported ? 'التوصيل غير متاح لهذه الولاية' : <span className="btn-price">اطلب الآن — <bdi dir="ltr" style={{ unicodeBidi: 'isolate', whiteSpace: 'nowrap' }}>{formatPrice(feeKnown ? total : subtotal)}</bdi></span>}
       </button>
       <p className="text-xs muted text-center mt-4">الدفع عند الاستلام · سنتصل بك لتأكيد الطلب</p>
     </form>

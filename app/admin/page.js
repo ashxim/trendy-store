@@ -1,8 +1,14 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatDA, slugify } from '@/lib/format'
+import Image from 'next/image'
+import { slugify } from '@/lib/format'
+import { formatPrice } from '@/lib/formatPrice'
+import { PriceText } from '@/components/Price'
 import AdminPacks from '@/components/AdminPacks'
+import AdminOrders from '@/components/AdminOrders'
+import AdminAccounting from '@/components/AdminAccounting'
+import AdminSettings from '@/components/AdminSettings'
 
 const TOKEN_KEY = 'skinova_admin_token'
 
@@ -29,7 +35,7 @@ function compressImage(file) {
 
 const EMPTY_FORM = {
   id: '', name: '', slug: '', short: '', tagline: '', shortDescription: '',
-  price: '', oldPrice: '', categoryId: '', stock: '', badge: '',
+  price: '', costPrice: '', oldPrice: '', categoryId: '', stock: '', badge: '',
   featured: false, showNew: true, showBestSeller: false,
   offerActive: false, offerBadge: '', offerStart: '', offerEnd: '',
   active: true, sortOrder: 0, rating: 5, reviews: '', benefits: '', image: '',
@@ -67,8 +73,6 @@ export default function AdminPage() {
   const [offerPanel, setOfferPanel] = useState(false)
   const [offerEditingId, setOfferEditingId] = useState(null)
   const [offerForm, setOfferForm] = useState({ productId: '', originalPrice: '', offerPrice: '', badge: '', start: '', end: '', active: true })
-  const [orders, setOrders] = useState([])
-  const [ordersError, setOrdersError] = useState('')
 
   function showToast(msg, type = 'success') {
     setToast({ msg, type })
@@ -110,6 +114,13 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
+    try {
+      const t = new URLSearchParams(window.location.search).get('tab')
+      if (['products', 'packs', 'offers', 'orders', 'accounting', 'settings'].includes(t)) setTab(t)
+    } catch (e) { /* ignore */ }
+  }, [])
+
+  useEffect(() => {
     const saved = sessionStorage.getItem(TOKEN_KEY)
     if (!saved) { setChecked(true); return }
     verifyAndLogin(saved).finally(() => setChecked(true))
@@ -120,7 +131,6 @@ export default function AdminPage() {
     if (!token) return
     loadProducts()
     loadCategories()
-    loadOrders()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
@@ -129,13 +139,12 @@ export default function AdminPage() {
     setToken('')
     setProducts([])
     setOffers([])
-    setOrders([])
     setCategories([])
   }
 
   async function loadCategories() {
     try {
-      const res = await fetch('/api/categories')
+      const res = await api('/api/categories')
       if (!res.ok) return
       const json = await res.json().catch(() => ({}))
       setCategories(Array.isArray(json.categories) ? json.categories : [])
@@ -166,22 +175,8 @@ export default function AdminPage() {
     } catch (e) { /* ignore */ }
   }
 
-  async function loadOrders() {
-    setOrdersError('')
-    try {
-      const res = await api('/api/orders')
-      const json = await res.json().catch(() => ({}))
-      if (res.status === 503) { setOrdersError('قاعدة البيانات غير مهيأة بعد. طبّق ملف الترحيل في Supabase.'); return }
-      if (!res.ok) { setOrdersError('تعذر تحميل الطلبات.'); return }
-      setOrders(json.orders || [])
-    } catch (e) {
-      setOrdersError('تعذر تحميل الطلبات.')
-    }
-  }
-
   useEffect(() => {
     if (tab === 'offers') loadOffers()
-    if (tab === 'orders') loadOrders()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
@@ -220,7 +215,7 @@ export default function AdminPage() {
         name: duplicate ? `${p.name} (نسخة)` : p.name,
         slug: editing ? (p.slug || p.id) : '',
         short: p.short || '', tagline: p.tagline || '', shortDescription: p.shortDescription || '',
-        price: p.price ?? '', oldPrice: (p.regularPrice ?? p.oldPrice) ?? '',
+        price: p.price ?? '', costPrice: p.costPrice ?? '', oldPrice: (p.regularPrice ?? p.oldPrice) ?? '',
         categoryId: p.categoryId || '', stock: p.stock == null ? '' : p.stock,
         badge: p.badge || '', featured: !!p.featured,
         showNew: p.showNew !== false, showBestSeller: !!p.showBestSeller,
@@ -350,6 +345,7 @@ export default function AdminPage() {
       shortDescription: form.shortDescription.trim(),
       tagline: form.tagline.trim(),
       price: priceNum,
+      costPrice: Math.max(0, Math.round(Number(form.costPrice) || 0)),
       oldPrice: oldPriceNum,
       regularPrice: oldPriceNum,
       image: finalPrimary,
@@ -479,14 +475,6 @@ export default function AdminPage() {
     loadOffers(); loadProducts()
   }
 
-  /* ---------- Orders ---------- */
-  async function updateOrderStatus(id, status) {
-    const res = await api('/api/orders', { method: 'PATCH', body: JSON.stringify({ id, status }) })
-    if (!res.ok) { showToast('فشل تحديث حالة الطلب', 'error'); return }
-    showToast('تم تحديث حالة الطلب')
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)))
-  }
-
   const categoryName = (id) => categories.find((c) => c.id === id)?.name || ''
 
   if (!checked) {
@@ -526,6 +514,8 @@ export default function AdminPage() {
         <button type="button" className={`admin-nav-btn ${tab === 'packs' ? 'active' : ''}`} onClick={() => setTab('packs')}>🎁 العروض والباقات</button>
         <button type="button" className={`admin-nav-btn ${tab === 'offers' ? 'active' : ''}`} onClick={() => setTab('offers')}>🏷️ خصومات المنتجات</button>
         <button type="button" className={`admin-nav-btn ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>📦 الطلبات</button>
+        <button type="button" className={`admin-nav-btn ${tab === 'accounting' ? 'active' : ''}`} onClick={() => setTab('accounting')}>📊 المحاسبة وصافي الربح</button>
+        <button type="button" className={`admin-nav-btn ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>⚙️ الإعدادات والإشعارات</button>
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <a href="/" target="_blank" rel="noopener noreferrer" className="admin-nav-btn">↗ فتح المتجر</a>
           <button type="button" className="admin-nav-btn" onClick={logout}>🚪 خروج</button>
@@ -566,13 +556,18 @@ export default function AdminPage() {
                     <input type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
                     <div className="err-msg">السعر مطلوب.</div>
                   </div>
+                  <div className="field">
+                    <label>سعر التكلفة / الشراء (د.ج) — لحساب صافي الربح</label>
+                    <input type="number" min="0" value={form.costPrice} onChange={(e) => setForm({ ...form, costPrice: e.target.value })} placeholder="مثال: 1200" />
+                    <p className="text-xs muted mt-2">لا يظهر للزوار. يُحفظ كتكلفة ثابتة على كل طلب جديد.</p>
+                  </div>
                   <div className={`field ${formErrors.oldPrice ? 'error' : ''}`}>
                     <label>السعر القديم (اختياري — يظهر الخصم)</label>
                     <input type="number" min="0" value={form.oldPrice} onChange={(e) => setForm({ ...form, oldPrice: e.target.value })} placeholder="مثال: 3000" />
                     <div className="err-msg">يجب أن يكون أكبر من السعر الحالي.</div>
                     {form.oldPrice !== '' && Number(form.oldPrice) > Number(form.price) && Number(form.oldPrice) > 0 && (
                       <p className="text-xs mt-2" style={{ color: 'var(--brand-purple)', fontWeight: 700 }}>
-                        الخصم: -{Math.round(((Number(form.oldPrice) - Number(form.price)) / Number(form.oldPrice)) * 100)}% · وفّر {formatDA(Number(form.oldPrice) - Number(form.price))}
+                        الخصم: <bdi dir="ltr">-{Math.round(((Number(form.oldPrice) - Number(form.price)) / Number(form.oldPrice)) * 100)}%</bdi> · وفّر <PriceText value={Number(form.oldPrice) - Number(form.price)} />
                       </p>
                     )}
                   </div>
@@ -745,7 +740,7 @@ export default function AdminPage() {
                       <div className="admin-row-info">
                         <div className="flex items-center gap-2 flex-wrap">
                           <strong style={{ fontSize: 14 }}>{p.name}</strong>
-                          {pct > 0 && <span className="badge badge-sale">-{pct}%</span>}
+                          {pct > 0 && <span className="badge badge-sale"><bdi dir="ltr">-{pct}%</bdi></span>}
                           {p.showBestSeller && <span className="badge">الأكثر مبيعًا</span>}
                           {p.showNew && <span className="badge">جديد</span>}
                           {p.active === false && <span className="badge badge-muted">معطّل</span>}
@@ -753,8 +748,8 @@ export default function AdminPage() {
                         </div>
                         <div className="text-xs muted mt-2">
                           {categoryName(p.categoryId) && <span>{categoryName(p.categoryId)} · </span>}
-                          <strong style={{ color: 'var(--brand-purple)' }}>{formatDA(p.price)}</strong>
-                          {(p.regularPrice || p.oldPrice) > p.price && <s style={{ marginInlineStart: 6 }}>{formatDA(p.regularPrice || p.oldPrice)}</s>}
+                          <strong style={{ color: 'var(--brand-purple)' }}><PriceText value={p.price} /></strong>
+                          {(p.regularPrice || p.oldPrice) > p.price && <s style={{ marginInlineStart: 6 }}><PriceText value={p.regularPrice || p.oldPrice} /></s>}
                           {p.stock != null && <span> · المخزون: {p.stock}</span>}
                         </div>
                         <div className="text-xs muted" dir="ltr" style={{ textAlign: 'start' }}>/p/{p.slug}</div>
@@ -785,7 +780,10 @@ export default function AdminPage() {
                 <h1 className="admin-title">خصومات المنتجات</h1>
                 <p className="admin-sub">خصم على منتج واحد: سعر أصلي مشطوب وسعر بيع أقل.</p>
               </div>
-              <button type="button" className="btn btn-primary" onClick={() => openOfferForm(null)}>+ إضافة عرض</button>
+              <div className="flex gap-2 flex-wrap">
+                <button type="button" className="btn btn-primary" onClick={() => openOfferForm(null)}>+ إضافة عرض</button>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setTab('packs')}>🎁 إنشاء باقة (دمج عدة منتجات)</button>
+              </div>
             </div>
 
             {offerPanel && (
@@ -796,7 +794,7 @@ export default function AdminPage() {
                     <label>المنتج *</label>
                     <select value={offerForm.productId} onChange={(e) => setOfferForm({ ...offerForm, productId: e.target.value })}>
                       <option value="">— اختر المنتج —</option>
-                      {products.map((p) => <option key={p.id} value={p.id}>{p.short || p.name} — {formatDA(p.price)}</option>)}
+                      {products.map((p) => <option key={p.id} value={p.id}>{p.short || p.name} — {formatPrice(p.price)}</option>)}
                     </select>
                   </div>
                   <div className="field">
@@ -837,17 +835,17 @@ export default function AdminPage() {
               <div className="space-y">
                 {offers.map((o) => (
                   <div className={`admin-row ${!o.active ? 'inactive' : ''}`} key={o.id}>
-                    {o.image && /* eslint-disable-next-line @next/next/no-img-element */ <img src={o.image} alt="" className="admin-row-img" />}
+                    {o.image && <Image src={o.image} alt="" width={58} height={58} className="admin-row-img" />}
                     <div className="admin-row-info">
                       <div className="flex items-center gap-2 flex-wrap">
                         <strong style={{ fontSize: 14 }}>{o.name}</strong>
-                        {o.discountPct > 0 && <span className="badge badge-sale">-{o.discountPct}%</span>}
+                        {o.discountPct > 0 && <span className="badge badge-sale"><bdi dir="ltr">-{o.discountPct}%</bdi></span>}
                         {o.active ? <span className="badge badge-success">مفعّل</span> : <span className="badge badge-muted">معطّل</span>}
                       </div>
                       <div className="text-xs muted mt-2">
-                        <strong style={{ color: 'var(--brand-purple)' }}>{formatDA(o.offerPrice)}</strong>
-                        {o.originalPrice > 0 && <s style={{ marginInlineStart: 6 }}>{formatDA(o.originalPrice)}</s>}
-                        {o.savings > 0 && <span> · وفّر {formatDA(o.savings)}</span>}
+                        <strong style={{ color: 'var(--brand-purple)' }}><PriceText value={o.offerPrice} /></strong>
+                        {o.originalPrice > 0 && <s style={{ marginInlineStart: 6 }}><PriceText value={o.originalPrice} /></s>}
+                        {o.savings > 0 && <span> · وفّر <PriceText value={o.savings} /></span>}
                       </div>
                     </div>
                     <div className="admin-row-actions">
@@ -864,45 +862,15 @@ export default function AdminPage() {
         )}
 
         {tab === 'orders' && (
-          <>
-            <div className="admin-topbar">
-              <div>
-                <h1 className="admin-title">الطلبات</h1>
-                <p className="admin-sub">كل الطلبات الواردة من المتجر وصفحات الإعلانات.</p>
-              </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={loadOrders}>تحديث</button>
-            </div>
-            {ordersError && <div className="admin-card mb-4 text-sm muted">{ordersError}</div>}
-            {!orders.length && !ordersError ? (
-              <div className="empty-state"><h3>لا توجد طلبات بعد</h3><p className="text-sm">ستظهر الطلبات الجديدة هنا تلقائيًا.</p></div>
-            ) : orders.length > 0 && (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>الطلب</th><th>العميل</th><th>المنتجات</th><th>المجموع</th><th>المصدر</th><th>الحالة</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.map((o) => (
-                      <tr key={o.id}>
-                        <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>{o.order_number}<div className="text-xs muted">{new Date(o.created_at).toLocaleString('en-GB')}</div></td>
-                        <td>{o.customer_name}<div className="text-xs muted" dir="ltr">{o.phone_number}</div><div className="text-xs muted">{o.wilaya}{o.commune ? ` · ${o.commune}` : ''}</div></td>
-                        <td>{(Array.isArray(o.items) ? o.items : []).map((it, i) => <div key={i} className="text-xs">{it.name} ×{it.quantity}</div>)}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}><strong>{formatDA(o.total_price)}</strong><div className="text-xs muted">توصيل {formatDA(o.delivery_price)}</div></td>
-                        <td className="text-xs">{(o.utm_source || o.fbclid) ? <>{o.utm_source || 'meta'}<div className="muted">{o.utm_campaign || o.fbclid}</div></> : <span className="muted">مباشر</span>}</td>
-                        <td>
-                          <select value={o.status} onChange={(e) => updateOrderStatus(o.id, e.target.value)}>
-                            {['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
+          <AdminOrders token={token} api={api} showToast={showToast} />
+        )}
+
+        {tab === 'accounting' && (
+          <AdminAccounting token={token} api={api} showToast={showToast} />
+        )}
+
+        {tab === 'settings' && (
+          <AdminSettings token={token} api={api} showToast={showToast} />
         )}
       </main>
 

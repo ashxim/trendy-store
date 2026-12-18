@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import SmartImage from '@/components/SmartImage'
 import { useStore } from '@/components/StoreProvider'
-import { formatDA } from '@/lib/format'
+import Price, { PriceText } from '@/components/Price'
 
 function Icon({ name, size = 20 }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }
@@ -18,7 +18,7 @@ function Icon({ name, size = 20 }) {
 }
 
 function CartDrawer() {
-  const { cart, count, subtotal, updateQty, removeItem, drawerOpen, setDrawerOpen } = useStore()
+  const { cart, count, subtotal, updateQty, removeItem, clearCart, drawerOpen, setDrawerOpen } = useStore()
   return (
     <>
       <div className={`overlay ${drawerOpen ? 'open' : ''}`} onClick={() => setDrawerOpen(false)} aria-hidden="true" />
@@ -30,43 +30,62 @@ function CartDrawer() {
         <div className="drawer-body">
           {!cart.length ? (
             <div className="empty-state">
+              <div className="cart-empty-icon" aria-hidden="true">🛍️</div>
               <h3>السلة فارغة</h3>
               <p className="text-sm">أضف منتجاتك المفضلة وابدأ التسوق.</p>
               <Link href="/shop" className="btn btn-primary mt-4" onClick={() => setDrawerOpen(false)}>تسوق الآن</Link>
             </div>
           ) : (
             <div className="space-y">
-              {cart.map((item) => (
-                <div className="cart-row" key={item.key}>
-                  <div className="cart-row-img"><SmartImage src={item.image} alt={item.name} sizes="64px" /></div>
-                  <div className="cart-row-info">
-                    <div className="cart-row-name">{item.name}</div>
-                    <div className="cart-row-price">{formatDA(item.price)}</div>
-                    <div className="flex items-center gap-2 mt-2">
-                      <div className="qty-control">
-                        <button type="button" onClick={() => updateQty(item.key, item.qty - 1)} aria-label="تقليل">−</button>
-                        <span>{item.qty}</span>
-                        <button type="button" onClick={() => updateQty(item.key, item.qty + 1)} aria-label="زيادة">+</button>
+              {cart.map((item) => {
+                const qty = Number(item.qty) || 1
+                const unit = Number(item.price) || 0
+                return (
+                  <div className="cart-item cart-item-sm" key={item.key}>
+                    <div className="cart-item-img">
+                      <SmartImage src={item.image} alt={item.name} sizes="72px" />
+                    </div>
+                    <div className="cart-item-body">
+                      <div className="cart-item-top">
+                        <div style={{ minWidth: 0 }}>
+                          <span className={`cart-kind ${item.kind === 'offer' ? 'offer' : 'product'}`}>
+                            {item.kind === 'offer' ? '🎁 باقة' : 'منتج'}
+                          </span>
+                          <div className="cart-item-name">{item.name}</div>
+                          <div className="cart-item-unit"><PriceText value={unit} /></div>
+                        </div>
+                        <Price className="cart-item-total" value={unit * qty} />
                       </div>
-                      <button type="button" className="link-danger" onClick={() => removeItem(item.key)}>إزالة</button>
+                      <div className="cart-item-actions">
+                        <div className="qty-control" aria-label={`كمية ${item.name}`}>
+                          <button type="button" onClick={() => updateQty(item.key, qty - 1)} aria-label="تقليل">−</button>
+                          <span>{qty}</span>
+                          <button type="button" onClick={() => updateQty(item.key, qty + 1)} aria-label="زيادة">+</button>
+                        </div>
+                        <button type="button" className="cart-item-remove" onClick={() => removeItem(item.key)} aria-label="إزالة">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" /></svg>
+                        </button>
+                      </div>
                     </div>
                   </div>
-                  <strong style={{ whiteSpace: 'nowrap', fontSize: 13.5 }}>{formatDA(item.price * item.qty)}</strong>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
         {cart.length > 0 && (
           <div className="drawer-foot">
-            <div className="sum-row" style={{ paddingBottom: 12 }}>
+            <div className="sum-row" style={{ paddingBottom: 8 }}>
               <span className="sum-label">المجموع الفرعي</span>
-              <strong>{formatDA(subtotal)}</strong>
+              <Price className="drawer-subtotal" value={subtotal} />
             </div>
             <div className="flex gap-2">
               <Link href="/checkout" className="btn btn-primary btn-block" onClick={() => setDrawerOpen(false)}>إتمام الطلب</Link>
               <Link href="/cart" className="btn btn-outline" onClick={() => setDrawerOpen(false)}>السلة</Link>
             </div>
+            <button type="button" className="cart-clear" style={{ marginTop: 10, width: '100%' }} onClick={() => {
+              if (window.confirm('إفراغ السلة بالكامل؟')) clearCart()
+            }}>إفراغ السلة</button>
           </div>
         )}
       </aside>

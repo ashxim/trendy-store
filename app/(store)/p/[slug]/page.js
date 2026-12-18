@@ -5,12 +5,16 @@ import ProductCard from '@/components/ProductCard'
 import OrderForm from '@/components/OrderForm'
 import PixelTracker from '@/components/PixelTracker'
 import { getProductBySlug, getProducts, isOfferLive } from '@/lib/catalog'
-import { formatDA, discountPercent } from '@/lib/format'
+import Price, { PriceText, DiscountBadge } from '@/components/Price'
+import MobileOrderBar from '@/components/MobileOrderBar'
+import WhatsAppButton from '@/components/WhatsAppButton'
+import { discountPercent } from '@/lib/formatPrice'
 
 export const dynamic = 'force-dynamic'
 
 function siteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
+  const base = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '')
+  return base.replace(/\/$/, '')
 }
 
 export async function generateMetadata({ params }) {
@@ -77,15 +81,14 @@ export default async function ProductPage({ params }) {
         </div>
 
         <div>
-          {pct > 0 && <span className="badge badge-sale">خصم {pct}%</span>}
+          {pct > 0 && <DiscountBadge percent={pct} prefix="خصم " />}
           {product.badge && <span className="badge badge-muted" style={{ marginInlineStart: 6 }}>{product.badge}</span>}
           <h1 className="product-title mt-2">{product.name}</h1>
           {product.tagline && <p className="eyebrow mt-2">{product.tagline}</p>}
 
-          <div className="product-price-row">
-            <span className="product-price">{formatDA(product.price)}</span>
-            {compare && compare > product.price && <span className="product-old">{formatDA(compare)}</span>}
-            {pct > 0 && <span className="offer-save">وفّر {formatDA(compare - product.price)}</span>}
+          <div className="product-price-wrap">
+            <Price className="product-price-row" nowClassName="product-price" oldClassName="product-old" value={product.price} compare={compare} />
+            {pct > 0 && <span className="offer-save">وفّر <PriceText value={compare - product.price} /></span>}
           </div>
 
           {product.reviews && (
@@ -112,6 +115,14 @@ export default async function ProductPage({ params }) {
               ))}
             </ul>
           )}
+
+          <div className="product-wa-row">
+            <WhatsAppButton
+              className="btn btn-outline btn-block"
+              label="اسأل عن المنتج على واتساب"
+              message={`مرحبًا، أريد طلب ${product.name}\n${siteUrl()}/p/${product.slug}`}
+            />
+          </div>
 
           {outOfStock ? (
             <div className="form-card text-center">
@@ -148,6 +159,7 @@ export default async function ProductPage({ params }) {
       <p className="text-center text-xs muted mt-6">
         <Link href="/" style={{ color: 'var(--brand-purple)', fontWeight: 700 }}>← العودة إلى متجر Skinova</Link>
       </p>
+      <MobileOrderBar price={product.price} compare={compare} label="اطلب الآن" />
     </div>
   )
 }

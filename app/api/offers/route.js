@@ -310,18 +310,28 @@ export async function DELETE(request) {
     return NextResponse.json({ error: 'Failed to load the offer' }, { status: 500 })
   }
   if (!current) return NextResponse.json({ error: 'Offer not found' }, { status: 404 })
-  /* Nothing to switch off if this database has no offer_active column. */
-  if (!has('offer_active')) return NextResponse.json({ offer: toOffer(current) })
+  /* Remove the offer completely: clear every discount field so the product no
+     longer appears as an offer anywhere (storefront or dashboard). The product
+     itself and its selling price are left untouched. */
+  const patch = {}
+  if (has('offer_active')) patch.offer_active = false
+  if (has('regular_price')) patch.regular_price = null
+  if (has('old_price')) patch.old_price = null
+  if (has('offer_badge')) patch.offer_badge = null
+  if (has('offer_start')) patch.offer_start = null
+  if (has('offer_end')) patch.offer_end = null
+
+  if (!Object.keys(patch).length) return NextResponse.json({ offer: toOffer(current) })
 
   try {
     const { data, error } = await supabaseAdmin
       .from('products')
-      .update({ offer_active: false })
+      .update(patch)
       .eq('id', current.id)
       .select(selectList())
       .limit(1)
     if (error) throw error
-    return NextResponse.json({ offer: toOffer((data && data[0]) || current) })
+    return NextResponse.json({ offer: null, removed: true })
   } catch (error) {
     console.error('[API Offers] DELETE error:', error.message)
     return NextResponse.json({ error: 'Failed to delete the offer' }, { status: 500 })

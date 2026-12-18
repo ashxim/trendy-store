@@ -7,8 +7,20 @@ export function validateOrder(data) {
     errors.push('customerName')
   }
 
-  if (!data.phoneNumber || data.phoneNumber.replace(/\D/g, '').length < 8) {
+  if (!data.phoneNumber || typeof data.phoneNumber !== 'string' || data.phoneNumber.replace(/\D/g, '').length < 8 || data.phoneNumber.replace(/\D/g, '').length > 15) {
     errors.push('phoneNumber')
+  }
+
+  if (data.customerName && String(data.customerName).trim().length > 80) {
+    errors.push('customerName')
+  }
+
+  if (data.address && String(data.address).trim().length > 300) {
+    errors.push('address')
+  }
+
+  if (data.notes && String(data.notes).length > 500) {
+    errors.push('notes')
   }
 
   if (!data.wilaya || data.wilaya.trim().length === 0) {
@@ -55,6 +67,7 @@ export function validateOrder(data) {
 
   // Multi-item: validate items array if present
   if (data.items && Array.isArray(data.items)) {
+    if (data.items.length > 50) errors.push('items')
     data.items.forEach((item, idx) => {
       if (!item.name || String(item.name).trim().length === 0) {
         errors.push('items[' + idx + '].name')
@@ -96,7 +109,7 @@ function sanitizeTracking(raw) {
 export function sanitizeOrder(data) {
   const method = ['home', 'stopdesk'].includes(data.deliveryMethod) ? data.deliveryMethod : 'home'
   const items = Array.isArray(data.items) ? data.items.map(item => ({
-    name: String(item.name || '').trim(),
+    name: cleanText(item.name, 300),
     quantity: Math.min(99, Math.max(1, parseInt(item.quantity, 10) || 1)),
     unitPrice: Math.max(0, Number(item.unitPrice) || 0),
     subtotal: Math.max(0, Number(item.subtotal) || 0),
@@ -109,18 +122,18 @@ export function sanitizeOrder(data) {
   const fallbackName = items[0] && items[0].name ? items[0].name : 'Skinova order'
 
   return {
-    customerName: data.customerName.trim(),
-    phoneNumber: data.phoneNumber.trim(),
-    wilaya: data.wilaya.trim(),
+    customerName: cleanText(data.customerName, 80),
+    phoneNumber: cleanText(data.phoneNumber, 30),
+    wilaya: cleanText(data.wilaya, 80),
     wilayaId: data.wilayaId != null ? Number(data.wilayaId) : null,
-    commune: (data.commune || data.wilaya || '').trim(),
-    communeId: (data.communeId || '').trim(),
+    commune: cleanText(data.commune || data.wilaya || '', 100),
+    communeId: cleanText(data.communeId, 40),
     deliveryMethod: method,
-    desk: method === 'stopdesk' ? ((data.desk || '').trim() || data.wilaya.trim()) : (data.desk || '').trim(),
-    deskId: (data.deskId || '').trim(),
-    address: data.address.trim(),
-    notes: (data.notes || '').trim(),
-    productName: String(data.productName || fallbackName).trim(),
+    desk: cleanText(method === 'stopdesk' ? ((data.desk || '') || data.wilaya) : (data.desk || ''), 120),
+    deskId: cleanText(data.deskId, 200),
+    address: cleanText(data.address, 300),
+    notes: cleanText(data.notes, 500),
+    productName: cleanText(data.productName || fallbackName, 300),
     productPrice: Math.max(0, Number(data.productPrice) || 0),
     deliveryPrice: Math.max(0, Number(data.deliveryPrice) || 0),
     totalPrice: Math.max(0, Number(data.totalPrice) || 0),

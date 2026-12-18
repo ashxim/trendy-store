@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useStore } from '@/components/StoreProvider'
 import { readTracking } from '@/components/TrackingCapture'
-import { loadDeliveryBase, loadCommunes, wilayaName, desksForWilaya, deskLabel } from '@/lib/delivery-client'
-import { formatDA } from '@/lib/format'
+import { loadDeliveryBase, loadCommunes, wilayaName, desksForWilaya, deskLabel, whatsappOrderUrl, UNSUPPORTED_WILAYA_NOTE } from '@/lib/delivery-client'
+import { PriceText } from '@/components/Price'
 import { trackPixel } from '@/lib/pixel'
 
 export default function CheckoutForm() {
@@ -30,6 +30,7 @@ export default function CheckoutForm() {
   const [deliveryError, setDeliveryError] = useState('')
   const [communes, setCommunes] = useState([])
   const [communesLoading, setCommunesLoading] = useState(false)
+  const wilaya = delivery.wilayas.find((w) => String(w.wilaya_id) === String(wilayaId))
 
   useEffect(() => {
     let alive = true
@@ -40,7 +41,7 @@ export default function CheckoutForm() {
   }, [])
 
   useEffect(() => {
-    if (!wilayaId || method !== 'home') { setCommunes([]); return }
+    if (!wilayaId || method !== 'home' || wilaya?.supported === false) { setCommunes([]); return }
     let alive = true
     setCommunesLoading(true)
     loadCommunes(wilayaId).then((list) => {
@@ -49,12 +50,12 @@ export default function CheckoutForm() {
       setCommunesLoading(false)
     })
     return () => { alive = false }
-  }, [wilayaId, method])
+  }, [wilayaId, method, wilaya?.supported])
 
-  const wilaya = delivery.wilayas.find((w) => String(w.wilaya_id) === String(wilayaId))
   const fee = delivery.fees[wilayaId] || { home: 0, stopdesk: 0 }
+  const unsupported = Boolean(wilaya && wilaya.supported === false)
   const feeKeys = Object.keys(delivery.fees).length > 0
-  const deliveryPrice = feeKeys && wilaya ? Number(method === 'home' ? fee.home : fee.stopdesk) || 0 : 0
+  const deliveryPrice = feeKeys && wilaya && !unsupported ? Number(method === 'home' ? fee.home : fee.stopdesk) || 0 : 0
   const desks = useMemo(() => desksForWilaya(delivery.desks, wilayaId), [delivery.desks, wilayaId])
   const selectedDesk = desks.find((d) => d.name === deskName) || null
   const selectedCommune = communes.find((c) => c.nom === commune) || null
@@ -66,6 +67,7 @@ export default function CheckoutForm() {
     if (lastName.trim().length < 2) e.lastName = true
     if (phone.replace(/\D/g, '').length < 8) e.phone = true
     if (!wilayaId || !wilaya) e.wilaya = true
+    if (unsupported) e.wilaya = true
     if (method === 'home' && !commune) e.commune = true
     if (method === 'stopdesk' && !deskName) e.desk = true
     if (method === 'home' && address.trim().length < 5) e.address = true
@@ -126,7 +128,12 @@ export default function CheckoutForm() {
         body: JSON.stringify(payload),
       })
       const result = await res.json().catch(() => ({}))
-      if (!res.ok || !result.success) throw new Error(result.message || 'فشل إرسال الطلب')
+      if (!res.ok || !result.success) {
+        const err = new Error(result.message || 'فشل إرسال الطلب')
+        if (result.code === 'ITEM_UNAVAILABLE') err.userMessage = result.message
+        else if (res.status === 429) err.userMessage = 'عدد كبير من الطلبات. حاول مجددًا بعد قليل.'
+        throw err
+      }
       trackPixel('Purchase', { value: total, currency: 'DZD', num_items: cart.reduce((s, c) => s + c.qty, 0) })
       clearCart()
       if (result.orderId) {
@@ -135,7 +142,7 @@ export default function CheckoutForm() {
         router.push('/order/success')
       }
     } catch (err) {
-      setSubmitError('تعذر إرسال الطلب. تحقق من اتصالك وحاول مجددًا.')
+      setSubmitError(err?.userMessage || 'تعذر إرسال الطلب. تحقق من اتصالك وحاول مجددًا.')
       setSubmitting(false)
     }
   }
@@ -198,10 +205,16 @@ export default function CheckoutForm() {
           <select id="co-wilaya" value={wilayaId} onChange={(e) => { setWilayaId(e.target.value); setCommune(''); setDeskName('') }}>
             <option value="">{delivery.wilayas.length ? 'اختر ولايتك' : 'جارٍ التحميل...'}</option>
             {delivery.wilayas.map((w) => (
-              <option key={w.wilaya_id} value={w.wilaya_id}>{wilayaName(w)}</option>
+              <option key={w.wilaya_id} value={w.wilaya_id}>{wilayaName(w)}{w.supported === false ? ' — غير متاح حاليًا' : ''}</option>
             ))}
           </select>
           <div className="err-msg">الرجاء اختيار الولاية.</div>
+          {unsupported && (
+            <div className="text-xs" role="alert" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--warning-soft, #fff7e6)', color: 'var(--ink)', lineHeight: 1.8 }}>
+              <p>{UNSUPPORTED_WILAYA_NOTE}</p>
+              <a href={whatsappOrderUrl(`مرحبًا، أريد طلب: ${cart.map((it) => `${it.name} ×${it.qty}`).join(', ')}`)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand-pink)', fontWeight: 700, textDecoration: 'underline' }}>راسلنا على واتساب</a>
+            </div>
+          )}
           {deliveryError && <p className="text-xs" style={{ color: 'var(--warning)', marginTop: 6 }}>{deliveryError}</p>}
         </div>
 
@@ -244,27 +257,27 @@ export default function CheckoutForm() {
           {cart.map((item) => (
             <div className="sum-row" key={item.key}>
               <span className="sum-label">{item.name} × {item.qty}</span>
-              <span className="sum-value">{formatDA(item.price * item.qty)}</span>
+              <span className="sum-value"><PriceText value={item.price * item.qty} /></span>
             </div>
           ))}
           <div className="sum-row">
             <span className="sum-label">المجموع الفرعي</span>
-            <span className="sum-value">{formatDA(subtotal)}</span>
+            <span className="sum-value"><PriceText value={subtotal} /></span>
           </div>
           <div className="sum-row">
-            <span className="sum-label">التوصيل {feeKeys && wilaya ? '' : '(يُحسب عند اختيار الولاية)'}</span>
-            <span className="sum-value">{feeKeys && wilaya ? formatDA(deliveryPrice) : '—'}</span>
+            <span className="sum-label">التوصيل {unsupported ? '' : feeKeys && wilaya ? '' : '(يُحسب عند اختيار الولاية)'}</span>
+            <span className="sum-value">{unsupported ? 'غير متاح' : feeKeys && wilaya ? <PriceText value={deliveryPrice} /> : '—'}</span>
           </div>
           <div className="sum-row">
             <span className="sum-label" style={{ fontWeight: 700, color: 'var(--ink)' }}>الإجمالي</span>
-            <span className="sum-total">{formatDA(feeKeys && wilaya ? total : subtotal)}</span>
+            <span className="sum-total"><PriceText value={feeKeys && wilaya ? total : subtotal} /></span>
           </div>
         </div>
 
         {submitError && <p className="text-sm mt-4" style={{ color: 'var(--danger)' }}>{submitError}</p>}
 
-        <button type="submit" className="btn btn-primary btn-lg btn-block mt-4" disabled={submitting}>
-          {submitting ? 'جارٍ إرسال الطلب...' : 'إتمام الطلب — الدفع عند الاستلام'}
+        <button type="submit" className="btn btn-primary btn-lg btn-block mt-4" disabled={submitting || unsupported}>
+          {submitting ? 'جارٍ إرسال الطلب...' : unsupported ? 'التوصيل غير متاح لهذه الولاية' : 'إتمام الطلب — الدفع عند الاستلام'}
         </button>
         <p className="text-xs muted text-center mt-4">سنتصل بك لتأكيد الطلب قبل التوصيل.</p>
       </form>

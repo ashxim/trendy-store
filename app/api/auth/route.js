@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
+import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 export async function POST(request) {
   try {
+    const limited = rateLimit(`auth:${clientIp(request)}`, { limit: 20, windowMs: 10 * 60 * 1000 });
+    if (!limited.ok) {
+      return NextResponse.json({ valid: false, error: "محاولات كثيرة. حاول بعد قليل." }, { status: 429 });
+    }
     const { token } = await request.json();
     
     if (!token || typeof token !== "string") {
