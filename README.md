@@ -116,7 +116,7 @@ Template columns with no matching store field are left empty: `telephone 2`, `po
 
 ### Order workflow
 
-Statuses: `new → confirmed → ready_to_ship → shipped → delivered`, plus `cancelled`, `returned`, `failed`. Open **📦 الطلبات**: colored status chips with counts, filters, status history per order, **✅ تأكيد**, **📤 إرسال للشركة** (one or many confirmed orders), per-order results with retry, tracking number/link, refresh status, and label printing. Orders with a tracking number or carrier reference cannot be sent again; a lock column blocks parallel double-sends. Validation checks phone, wilaya id, commune, address/stopdesk, COD amount, product description and weight.
+Statuses: `new → confirmed → ready_to_ship → shipped → delivered`, plus `cancelled`, `returned`, `failed`. Open **📦 الطلبات**: colored status chips with counts, filters, status history per order, **✅ تأكيد**, **📤 إرسال للشركة** (one or many confirmed orders), per-order results with retry, tracking number/link, refresh status, and label printing. **إرسال للشركة** opens a dialog where you can edit the product text sent to Delivery Express before sending; the default joins product names with ` + `. Orders with a tracking number or carrier reference cannot be sent again; a lock column blocks parallel double-sends. Validation checks phone, wilaya id, commune, address/stopdesk, COD amount, product description and weight.
 
 Carrier statuses are mapped in one place: `lib/shipping/statusMap.js`.
 

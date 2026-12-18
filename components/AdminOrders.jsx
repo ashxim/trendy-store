@@ -36,6 +36,15 @@ function fmtDate(value) {
   try { return new Date(value).toLocaleString('en-GB') } catch (e) { return '' }
 }
 
+function defaultShipLabel(o) {
+  const items = Array.isArray(o?.items) ? o.items : []
+  const parts = items
+    .filter((it) => it && it.name)
+    .map((it) => `${String(it.name).trim()}${Number(it.quantity) > 1 ? ` x${Number(it.quantity)}` : ''}`)
+    .filter(Boolean)
+  return (parts.join(' + ') || String(o?.product_name || '').trim() || '').slice(0, 255)
+}
+
 export default function AdminOrders({ token, api, showToast }) {
   const [orders, setOrders] = useState([])
   const [stats, setStats] = useState({ total: 0, todayCount: 0, revenue: 0, pending: 0, counts: {} })
@@ -49,6 +58,7 @@ export default function AdminOrders({ token, api, showToast }) {
   const [busyIds, setBusyIds] = useState([])
   const [shipping, setShipping] = useState(false)
   const [shipResults, setShipResults] = useState(null)
+  const [shipDialog, setShipDialog] = useState(null)
   const [lastExport, setLastExport] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(null)
   const [logs, setLogs] = useState([])
@@ -200,17 +210,24 @@ export default function AdminOrders({ token, api, showToast }) {
     }
   }
 
-  async function sendToCarrier(ids, label = 'إرسال الطلبات إلى شركة التوصيل') {
+  function openShipDialog(ids, label = 'إرسال الطلبات إلى شركة التوصيل') {
     const list = Array.from(new Set(ids || [])).filter(Boolean)
     if (!list.length) { showToast('لا توجد طلبات محددة', 'error'); return }
-    if (list.length > 1) {
-      const ok = window.confirm(`${label}\nعدد الطلبات: ${list.length}\nسيتم إرسال الطلبات المؤكدة فقط. لا يمكن إنشاء شحنة مكررة لنفس الطلب.`)
-      if (!ok) return
-    }
+    const labels = {}
+    list.forEach((id) => {
+      const order = orders.find((o) => o.id === id)
+      labels[id] = defaultShipLabel(order)
+    })
+    setShipDialog({ title: label, ids: list, labels })
+  }
+
+  async function sendToCarrier(ids, labels = {}) {
+    const list = Array.from(new Set(ids || [])).filter(Boolean)
+    if (!list.length) { showToast('لا توجد طلبات محددة', 'error'); return }
     setShipping(true)
     setShipResults(null)
     try {
-      const res = await api('/api/shipping/ship', { method: 'POST', body: JSON.stringify({ ids: list }) })
+      const res = await api('/api/shipping/ship', { method: 'POST', body: JSON.stringify({ ids: list, productLabels: labels }) })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) { showToast(json.error || 'فشل الإرسال إلى شركة التوصيل', 'error'); return }
       const ordersById = Object.fromEntries(orders.map((o) => [o.id, o]))
@@ -440,7 +457,7 @@ export default function AdminOrders({ token, api, showToast }) {
             type="button"
             className="btn btn-primary btn-sm"
             disabled={!selectedConfirmed.length || shipping}
-            onClick={() => sendToCarrier(selectedConfirmed, 'إرسال الطلبات المؤكدة المحددة إلى شركة التوصيل')}
+            onClick={() => openShipDialog(selectedConfirmed, 'إرسال الطلبات المؤكدة المحددة إلى شركة التوصيل')}
             title="يتم إرسال الطلبات المؤكدة فقط"
           >
             📤 إرسال المحدد المؤكد ({selectedConfirmed.length}) إلى شركة التوصيل
@@ -469,7 +486,7 @@ export default function AdminOrders({ token, api, showToast }) {
                 نجح {shipResults.summary?.success || 0} · فشل {shipResults.summary?.failed || 0}
               </span>
               {failedResults.length > 0 && (
-                <button type="button" className="btn btn-outline btn-sm" disabled={shipping} onClick={() => sendToCarrier(failedResults.map((r) => r.id), 'إعادة محاولة إرسال الطلبات الفاشلة')}>
+                <button type="button" className="btn btn-outline btn-sm" disabled={shipping} onClick={() => openShipDialog(failedResults.map((r) => r.id), 'إعادة محاولة إرسال الطلبات الفاشلة')}>
                   ↻ إعادة المحاولة للفاشلة ({failedResults.length})
                 </button>
               )}
@@ -607,7 +624,7 @@ export default function AdminOrders({ token, api, showToast }) {
                           <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => confirmOrder(o)}>✅ تأكيد</button>
                         )}
                         {o.status === 'confirmed' && (
-                          <button type="button" className="btn btn-primary btn-sm" disabled={shipping} onClick={() => sendToCarrier([o.id], `إرسال الطلب ${o.order_number} إلى شركة التوصيل`)}>
+                          <button type="button" className="btn btn-primary btn-sm" disabled={shipping} onClick={() => openShipDialog([o.id], `إرسال الطلب ${o.order_number} إلى شركة التوصيل`)}>
                             📤 إرسال للشركة
                           </button>
                         )}
@@ -638,6 +655,55 @@ export default function AdminOrders({ token, api, showToast }) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Edit product text before sending to carrier */}
+      {shipDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'rgba(31, 18, 53, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+          onClick={() => { if (!shipping) setShipDialog(null) }}
+        >
+          <div className="admin-card" style={{ width: 'min(640px, 100%)', maxHeight: '85vh', overflowY: 'auto', margin: 0 }} onClick={(e) => e.stopPropagation()}>
+            <strong style={{ fontSize: 15 }}>تأكيد الإرسال إلى شركة التوصيل</strong>
+            <p className="text-xs muted mt-1">{shipDialog.title} — عدّل أسماء المنتجات المرسلة إلى Delivery Express ثم اضغط إرسال.</p>
+            {shipDialog.ids.map((id) => {
+              const order = orders.find((o) => o.id === id)
+              return (
+                <div key={id} className="field" style={{ marginTop: 12 }}>
+                  <label htmlFor={`ship-label-${id}`}>
+                    الطلب <span dir="ltr">{order?.order_number || id}</span> — المنتجات المرسلة
+                  </label>
+                  <textarea
+                    id={`ship-label-${id}`}
+                    rows={2}
+                    maxLength={255}
+                    value={shipDialog.labels[id] || ''}
+                    onChange={(e) => setShipDialog((prev) => ({ ...prev, labels: { ...prev.labels, [id]: e.target.value } }))}
+                    placeholder="مثال: Arencia + Medicube"
+                  />
+                  <span className="text-xs muted">{String(shipDialog.labels[id] || '').length}/255</span>
+                </div>
+              )
+            })}
+            <div className="flex gap-2 flex-wrap mt-4">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={shipping}
+                onClick={() => {
+                  const current = shipDialog
+                  setShipDialog(null)
+                  sendToCarrier(current.ids, current.labels)
+                }}
+              >
+                {shipping ? 'جارٍ الإرسال...' : `📤 إرسال (${shipDialog.ids.length})`}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={shipping} onClick={() => setShipDialog(null)}>إلغاء</button>
+            </div>
+          </div>
         </div>
       )}
 
