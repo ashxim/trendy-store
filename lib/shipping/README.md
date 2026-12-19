@@ -8,6 +8,8 @@ Common interface in `lib/shipping/index.js`:
 | `getStatus(order)` | Read the current carrier status + fees for one order. |
 | `cancelShipment(order)` | Cancel a parcel (if the carrier supports it). |
 | `getLabel(order)` | Return a label URL or PDF/base64 (if the carrier supports it). |
+| `getShipmentDetails(trackingNumber)` (optional) | Return normalized customer delivery fields: `deliveryType`, `officeName`, `officeAddress`, `officeMapsUrl`, `officeLatitude`, `officeLongitude`, `driverName`, `driverPhone`, `carrierStatus`, `lastUpdate`. Missing fields must stay empty. |
+| `resolveOffice(order)` (optional) | Resolve the selected stop-desk office code/name to `officeName`, `officeAddress`, `officeMapsUrl`. Cache the carrier desk list. |
 
 ## Current modes
 

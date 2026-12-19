@@ -183,6 +183,7 @@ const EVENT_TITLES = {
   cancelled: '❌ تم إلغاء الطلب',
   failed: '⚠️ فشل تسليم الطلب / لا إجابة',
   carrier_error: '🚨 خطأ من API شركة التوصيل',
+  whatsapp_failed: '⚠️ فشل إرسال رسالة واتساب للعميل',
 }
 
 export async function notifyOrderEvent(type, order, extra = {}) {

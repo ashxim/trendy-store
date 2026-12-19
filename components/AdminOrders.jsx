@@ -45,6 +45,18 @@ function defaultShipLabel(o) {
   return (parts.join(' + ') || String(o?.product_name || '').trim() || '').slice(0, 255)
 }
 
+function deliveryFormFromOrder(o) {
+  return {
+    delivery_type: o?.delivery_type || (o?.delivery_method === 'stopdesk' ? 'office' : 'home'),
+    office_name: o?.office_name || o?.desk || '',
+    office_address: o?.office_address || o?.address || '',
+    office_maps_url: o?.office_maps_url || '',
+    driver_name: o?.driver_name || '',
+    driver_phone: o?.driver_phone || '',
+    whatsapp_opt_in: o?.whatsapp_opt_in === true,
+  }
+}
+
 export default function AdminOrders({ token, api, showToast }) {
   const [orders, setOrders] = useState([])
   const [stats, setStats] = useState({ total: 0, todayCount: 0, revenue: 0, pending: 0, counts: {} })
@@ -59,6 +71,7 @@ export default function AdminOrders({ token, api, showToast }) {
   const [shipping, setShipping] = useState(false)
   const [shipResults, setShipResults] = useState(null)
   const [shipDialog, setShipDialog] = useState(null)
+  const [notifyDialog, setNotifyDialog] = useState(null)
   const [lastExport, setLastExport] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(null)
   const [logs, setLogs] = useState([])
@@ -240,6 +253,125 @@ export default function AdminOrders({ token, api, showToast }) {
       showToast('فشل الإرسال إلى شركة التوصيل', 'error')
     } finally {
       setShipping(false)
+    }
+  }
+
+  async function openNotifications(o) {
+    if (!o?.id) return
+    setNotifyDialog({
+      orderId: o.id,
+      loading: true,
+      error: '',
+      data: null,
+      templateKey: '',
+      form: deliveryFormFromOrder(o),
+      savingFields: false,
+      sending: false,
+    })
+    try {
+      const res = await api('/api/notifications?orderId=' + encodeURIComponent(o.id))
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.ok) {
+        setNotifyDialog((prev) => (prev && prev.orderId === o.id ? { ...prev, loading: false, error: json.error || 'فشل تحميل إشعارات الطلب.' } : prev))
+        return
+      }
+      setNotifyDialog((prev) => (prev && prev.orderId === o.id ? {
+        ...prev,
+        loading: false,
+        data: json,
+        templateKey: prev.templateKey && json.previews?.[prev.templateKey] ? prev.templateKey : (json.suggestedTemplate || 'home_delivery'),
+        form: deliveryFormFromOrder(json.order || o),
+      } : prev))
+    } catch (e) {
+      setNotifyDialog((prev) => (prev && prev.orderId === o.id ? { ...prev, loading: false, error: 'فشل الاتصال بالخادم.' } : prev))
+    }
+  }
+
+  async function reloadNotifications(orderId, preferredTemplate = null) {
+    try {
+      const res = await api('/api/notifications?orderId=' + encodeURIComponent(orderId))
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.ok) return null
+      if (json.order) replaceOrder(json.order)
+      setNotifyDialog((prev) => {
+        if (!prev || prev.orderId !== orderId) return prev
+        const nextTemplate = preferredTemplate && json.previews?.[preferredTemplate]
+          ? preferredTemplate
+          : (prev.templateKey && json.previews?.[prev.templateKey] ? prev.templateKey : (json.suggestedTemplate || 'home_delivery'))
+        return {
+          ...prev,
+          loading: false,
+          error: '',
+          data: json,
+          templateKey: nextTemplate,
+          form: deliveryFormFromOrder(json.order || prev.data?.order || {}),
+        }
+      })
+      return json
+    } catch (e) {
+      return null
+    }
+  }
+
+  async function saveDeliveryFields() {
+    const dialog = notifyDialog
+    if (!dialog || dialog.savingFields) return
+    setNotifyDialog((prev) => ({ ...prev, savingFields: true }))
+    try {
+      const res = await api('/api/orders', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          id: dialog.orderId,
+          delivery_type: dialog.form.delivery_type,
+          office_name: dialog.form.office_name,
+          office_address: dialog.form.office_address,
+          office_maps_url: dialog.form.office_maps_url,
+          driver_name: dialog.form.driver_name,
+          driver_phone: dialog.form.driver_phone,
+          whatsapp_opt_in: dialog.form.whatsapp_opt_in,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) { showToast(json.error || 'فشل حفظ بيانات التوصيل.', 'error'); return }
+      if (json.order) replaceOrder(json.order)
+      showToast('تم حفظ بيانات التوصيل')
+      await reloadNotifications(dialog.orderId)
+    } catch (e) {
+      showToast('فشل حفظ بيانات التوصيل.', 'error')
+    } finally {
+      setNotifyDialog((prev) => (prev && prev.orderId === dialog.orderId ? { ...prev, savingFields: false } : prev))
+    }
+  }
+
+  async function sendNotification(resend = false) {
+    const dialog = notifyDialog
+    if (!dialog || dialog.sending || !dialog.data) return
+    const preview = dialog.data.previews?.[dialog.templateKey]
+    if (!preview) { showToast('اختر القالب أولًا.', 'error'); return }
+    if (!preview.consent) { showToast('العميل لم يوافق على استقبال تحديثات واتساب.', 'error'); return }
+    const provider = dialog.data.settings?.provider || 'manual'
+    if (provider === 'manual') {
+      if (!preview.waUrl) { showToast('رقم هاتف العميل غير صحيح.', 'error'); return }
+      window.open(preview.waUrl, '_blank', 'noopener,noreferrer')
+    }
+    setNotifyDialog((prev) => ({ ...prev, sending: true }))
+    try {
+      const body = provider === 'manual'
+        ? { orderId: dialog.orderId, templateKey: dialog.templateKey, markManualSent: true, resend }
+        : { orderId: dialog.orderId, templateKey: dialog.templateKey, resend }
+      const res = await api('/api/notifications/send', { method: 'POST', body: JSON.stringify(body) })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.ok) {
+        showToast(json.error || 'فشل إرسال الرسالة.', 'error')
+        await reloadNotifications(dialog.orderId)
+        return
+      }
+      showToast(provider === 'manual' ? (resend ? 'تم تسجيل إعادة الإرسال يدويًا' : 'تم تسجيل الرسالة كمرسلة يدويًا') : 'تم إرسال الرسالة عبر واتساب')
+      await reloadNotifications(dialog.orderId)
+    } catch (e) {
+      showToast('فشل إرسال الرسالة.', 'error')
+    } finally {
+      setNotifyDialog((prev) => (prev && prev.orderId === dialog.orderId ? { ...prev, sending: false } : prev))
     }
   }
 
@@ -638,6 +770,9 @@ export default function AdminOrders({ token, api, showToast }) {
                             🖨 ملصق
                           </button>
                         )}
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => openNotifications(o)}>
+                          🔔 إشعارات العميل
+                        </button>
                         <button
                           type="button"
                           className="icon-danger"
@@ -703,6 +838,145 @@ export default function AdminOrders({ token, api, showToast }) {
               </button>
               <button type="button" className="btn btn-ghost btn-sm" disabled={shipping} onClick={() => setShipDialog(null)}>إلغاء</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Customer WhatsApp notifications block */}
+      {notifyDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{ position: 'fixed', inset: 0, zIndex: 105, background: 'rgba(31, 18, 53, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+          onClick={() => { if (!notifyDialog.sending && !notifyDialog.savingFields) setNotifyDialog(null) }}
+        >
+          <div className="admin-card" style={{ width: 'min(760px, 100%)', maxHeight: '88vh', overflowY: 'auto', margin: 0 }} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2" style={{ flexWrap: 'wrap' }}>
+              <div>
+                <strong style={{ fontSize: 15 }}>🔔 إشعارات العميل — واتساب</strong>
+                <div className="text-xs muted" dir="ltr" style={{ textAlign: 'start' }}>
+                  {notifyDialog.data?.order?.order_number || orders.find((o) => o.id === notifyDialog.orderId)?.order_number || notifyDialog.orderId}
+                </div>
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={notifyDialog.sending || notifyDialog.savingFields} onClick={() => setNotifyDialog(null)}>إغلاق</button>
+            </div>
+
+            {notifyDialog.loading ? (
+              <p className="text-sm muted mt-4">جارٍ التحميل...</p>
+            ) : notifyDialog.error ? (
+              <p className="text-sm mt-4" style={{ color: 'var(--danger)' }}>{notifyDialog.error}</p>
+            ) : notifyDialog.data && (() => {
+              const data = notifyDialog.data
+              const order = data.order
+              const preview = data.previews?.[notifyDialog.templateKey]
+              const notifications = Array.isArray(data.notifications) ? data.notifications : []
+              const alreadySent = notifications.some((n) => n.template_key === notifyDialog.templateKey && n.status === 'sent')
+              const provider = data.settings?.provider || 'manual'
+              const cloud = data.providerStatus?.cloud || null
+              return (
+                <>
+                  <div className="text-xs muted mt-3" style={{ lineHeight: 1.9 }}>
+                    <div>المزوّد: <b>{provider === 'cloud_api' ? 'WhatsApp Cloud API' : 'يدوي (wa.me)'}</b>{provider === 'manual' ? ' — يفتح واتساب من الحساب المسجّل على جهازك. استخدم الرقم 213772627280.' : ` — الحالة: ${cloud?.configured ? 'مفعّل' : 'غير مفعّل (أكمل متغيرات البيئة)'}`}</div>
+                    <div>موافقة العميل على واتساب: <b style={{ color: order.whatsapp_opt_in ? 'var(--success, #15803D)' : 'var(--danger)' }}>{order.whatsapp_opt_in ? 'موافق' : 'غير موافق — لا يمكن الإرسال'}</b></div>
+                  </div>
+
+                  <div className="mt-4" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                    <strong style={{ fontSize: 13 }}>بيانات التوصيل (تُحدَّث تلقائيًا من شركة التوصيل، أو عدّلها يدويًا)</strong>
+                    <div className="admin-grid cols-2 mt-2">
+                      <div className="field" style={{ margin: 0 }}>
+                        <label htmlFor={`nd-type-${order.id}`}>نوع التوصيل</label>
+                        <select id={`nd-type-${order.id}`} value={notifyDialog.form.delivery_type} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, form: { ...prev.form, delivery_type: e.target.value } }))}>
+                          <option value="home">إلى المنزل</option>
+                          <option value="office">مكتب الاستلام</option>
+                        </select>
+                      </div>
+                      <div className="field" style={{ margin: 0 }}>
+                        <label htmlFor={`nd-opt-${order.id}`}>موافقة واتساب</label>
+                        <label className="check-label" style={{ minHeight: 42 }}>
+                          <input type="checkbox" checked={notifyDialog.form.whatsapp_opt_in} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, form: { ...prev.form, whatsapp_opt_in: e.target.checked } }))} />
+                          <span>العميل يوافق على التحديثات</span>
+                        </label>
+                      </div>
+                      <div className="field" style={{ margin: 0 }}>
+                        <label htmlFor={`nd-office-name-${order.id}`}>اسم المكتب</label>
+                        <input id={`nd-office-name-${order.id}`} value={notifyDialog.form.office_name} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, form: { ...prev.form, office_name: e.target.value } }))} />
+                      </div>
+                      <div className="field" style={{ margin: 0 }}>
+                        <label htmlFor={`nd-office-addr-${order.id}`}>عنوان المكتب</label>
+                        <input id={`nd-office-addr-${order.id}`} value={notifyDialog.form.office_address} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, form: { ...prev.form, office_address: e.target.value } }))} />
+                      </div>
+                      <div className="field" style={{ margin: 0 }}>
+                        <label htmlFor={`nd-office-map-${order.id}`}>رابط موقع المكتب</label>
+                        <input id={`nd-office-map-${order.id}`} dir="ltr" value={notifyDialog.form.office_maps_url} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, form: { ...prev.form, office_maps_url: e.target.value } }))} placeholder="https://maps.google.com/?q=..." />
+                      </div>
+                      <div className="field" style={{ margin: 0 }}>
+                        <label htmlFor={`nd-driver-name-${order.id}`}>اسم عامل التوصيل</label>
+                        <input id={`nd-driver-name-${order.id}`} value={notifyDialog.form.driver_name} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, form: { ...prev.form, driver_name: e.target.value } }))} />
+                      </div>
+                      <div className="field" style={{ margin: 0 }}>
+                        <label htmlFor={`nd-driver-phone-${order.id}`}>هاتف عامل التوصيل</label>
+                        <input id={`nd-driver-phone-${order.id}`} dir="ltr" value={notifyDialog.form.driver_phone} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, form: { ...prev.form, driver_phone: e.target.value } }))} />
+                      </div>
+                    </div>
+                    <button type="button" className="btn btn-outline btn-sm mt-2" onClick={saveDeliveryFields} disabled={notifyDialog.savingFields || notifyDialog.sending}>
+                      {notifyDialog.savingFields ? 'جارٍ الحفظ...' : '💾 حفظ بيانات التوصيل'}
+                    </button>
+                  </div>
+
+                  <div className="mt-4" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                    <div className="field" style={{ margin: 0 }}>
+                      <label htmlFor={`nd-template-${order.id}`}>القالب / الرسالة</label>
+                      <select id={`nd-template-${order.id}`} value={notifyDialog.templateKey} onChange={(e) => setNotifyDialog((prev) => ({ ...prev, templateKey: e.target.value }))}>
+                        {(data.settings?.templates || []).map((tpl) => (
+                          <option key={tpl.key} value={tpl.key}>{tpl.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    {preview?.missingFields?.length > 0 && (
+                      <p className="text-xs mt-2" style={{ color: 'var(--danger)' }}>حقول ناقصة: {preview.missingFields.join('، ')}</p>
+                    )}
+                    {preview?.message && (
+                      <pre dir="auto" style={{ marginTop: 10, whiteSpace: 'pre-wrap', background: 'var(--bg-lavender)', padding: 12, borderRadius: 12, fontSize: 13, lineHeight: 1.9 }}>{preview.message}</pre>
+                    )}
+                    <div className="flex gap-2 flex-wrap mt-3">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={notifyDialog.sending || !preview || !order.whatsapp_opt_in}
+                        onClick={() => sendNotification(alreadySent)}
+                      >
+                        {notifyDialog.sending ? 'جارٍ الإرسال...' : alreadySent ? '↻ إعادة الإرسال عبر واتساب' : (provider === 'manual' ? '📲 إرسال عبر واتساب' : '📤 إرسال عبر واتساب')}
+                      </button>
+                    </div>
+                    <p className="text-xs muted mt-2">إذا عدّلت بيانات التوصيل، اضغط «حفظ بيانات التوصيل» أولًا ثم أرسل.</p>
+                  </div>
+
+                  <div className="mt-4" style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                    <strong style={{ fontSize: 13 }}>سجل الرسائل ({notifications.length})</strong>
+                    {notifications.length === 0 ? (
+                      <p className="text-xs muted mt-2">لا توجد رسائل لهذا الطلب بعد.</p>
+                    ) : (
+                      <div className="mt-2" style={{ display: 'grid', gap: 8 }}>
+                        {notifications.map((n) => {
+                          const statusLabel = n.status === 'sent' ? 'تم الإرسال' : n.status === 'failed' ? 'فشل' : n.status === 'skipped' ? 'تم التخطي' : 'قيد الانتظار'
+                          const color = n.status === 'sent' ? 'var(--success, #15803D)' : n.status === 'failed' ? 'var(--danger)' : n.status === 'skipped' ? 'var(--warning, #B45309)' : 'var(--muted, #6B7280)'
+                          return (
+                            <div key={n.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '8px 10px', fontSize: 12 }}>
+                              <div className="flex items-center justify-between gap-2" style={{ flexWrap: 'wrap' }}>
+                                <b style={{ color }}>{statusLabel}</b>
+                                <span className="muted">{fmtDate(n.sent_at || n.created_at)} · {n.provider || '—'} · {n.template_key}</span>
+                              </div>
+                              {n.error && <div style={{ color: 'var(--danger)', marginTop: 4 }}>⚠ {n.error}</div>}
+                              {n.message_text && <div dir="auto" style={{ whiteSpace: 'pre-wrap', marginTop: 6, lineHeight: 1.8 }}>{n.message_text}</div>}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )
+            })()}
           </div>
         </div>
       )}

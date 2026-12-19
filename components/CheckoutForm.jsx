@@ -22,6 +22,7 @@ export default function CheckoutForm() {
   const [deskName, setDeskName] = useState('')
   const [address, setAddress] = useState('')
   const [notes, setNotes] = useState('')
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -115,6 +116,7 @@ export default function CheckoutForm() {
       items,
       source: 'store',
       landingPath: window.location.pathname,
+      whatsappOptIn,
       tracking: readTracking(),
     }
     if (cart.length === 1 && cart[0].kind === 'offer') {
@@ -273,6 +275,11 @@ export default function CheckoutForm() {
             <span className="sum-total"><PriceText value={feeKeys && wilaya ? total : subtotal} /></span>
           </div>
         </div>
+
+        <label className="check-label mt-4" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
+          <input type="checkbox" checked={whatsappOptIn} onChange={(e) => setWhatsappOptIn(e.target.checked)} />
+          <span style={{ lineHeight: 1.7 }}>أوافق على استلام تحديثات الطلب عبر واتساب (مثل وصول الطلب للمكتب أو خروجه للتوصيل).</span>
+        </label>
 
         {submitError && <p className="text-sm mt-4" style={{ color: 'var(--danger)' }}>{submitError}</p>}
 

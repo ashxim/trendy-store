@@ -145,6 +145,7 @@ export function sanitizeOrder(data) {
     offerSlug: cleanText(data.offerSlug, 160) || null,
     source: cleanText(data.source, 60) || 'store',
     landingPath: cleanText(data.landingPath, 300) || null,
+    whatsappOptIn: data.whatsappOptIn !== false,
     tracking: sanitizeTracking(data.tracking),
   }
 }

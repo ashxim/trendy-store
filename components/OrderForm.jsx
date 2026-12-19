@@ -33,6 +33,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
   const [deskName, setDeskName] = useState('')
   const [address, setAddress] = useState('')
   const [notes, setNotes] = useState('')
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -147,6 +148,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
       offerSlug: kind === 'offer' ? offerSlug : null,
       source,
       landingPath: landingPath || (typeof window !== 'undefined' ? window.location.pathname : ''),
+      whatsappOptIn,
       tracking,
     }
     try {
@@ -294,6 +296,11 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
           <span className="sum-total"><PriceText value={feeKnown ? total : subtotal} /></span>
         </div>
       </div>
+
+      <label className="check-label mb-4" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
+        <input type="checkbox" checked={whatsappOptIn} onChange={(e) => setWhatsappOptIn(e.target.checked)} />
+        <span style={{ lineHeight: 1.7 }}>أوافق على استلام تحديثات الطلب عبر واتساب</span>
+      </label>
 
       {submitError && <p className="text-sm mb-4" style={{ color: 'var(--danger)' }}>{submitError}</p>}
 

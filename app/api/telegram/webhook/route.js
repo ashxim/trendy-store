@@ -3,6 +3,7 @@ import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase'
 import { statusChangeFields } from '@/lib/orderLifecycle'
 import { normalizeStatus } from '@/lib/orderStatuses'
 import { answerCallbackQuery, editTelegramMessage, notifyOrderEvent } from '@/services/telegram'
+import { handleCarrierNotificationTrigger } from '@/lib/notifications/service'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -86,6 +87,11 @@ export async function POST(request) {
     try {
       await notifyOrderEvent(action === 'confirm' ? 'confirmed' : 'cancelled', { ...order, ...fields })
     } catch (e) { /* fail-safe */ }
+    if (action === 'confirm') {
+      try {
+        await handleCarrierNotificationTrigger({ ...order, ...fields }, { changedStatus: 'confirmed' })
+      } catch (e) { /* WhatsApp is fail-safe */ }
+    }
   } catch (e) {
     console.error('[API Telegram Webhook] error:', e.message)
     await answerCallbackQuery(cq.id, 'حدث خطأ. حاول مجددًا.')

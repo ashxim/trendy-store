@@ -90,6 +90,7 @@ export default function AdminSettings({ token, api, showToast }) {
         <div className="text-xs muted mt-2" style={{ lineHeight: 2 }}>
           <div dir="ltr" style={{ textAlign: 'start' }}>TELEGRAM_BOT_TOKEN · TELEGRAM_CHAT_ID · TELEGRAM_MESSAGE_THREAD_ID · TELEGRAM_ALLOWED_USER_IDS · TELEGRAM_WEBHOOK_SECRET</div>
           <div dir="ltr" style={{ textAlign: 'start' }}>DELIVERY_API_URL · DELIVERY_API_TOKEN · NEXT_PUBLIC_WHATSAPP_NUMBER · DEFAULT_PARCEL_WEIGHT_KG · SHIPPING_CARRIER · CARRIER_WEBHOOK_SECRET · CRON_SECRET</div>
+          <div dir="ltr" style={{ textAlign: 'start' }}>WHATSAPP_PROVIDER · WHATSAPP_SENDER_NUMBER · WHATSAPP_CLOUD_TOKEN · WHATSAPP_PHONE_NUMBER_ID · WHATSAPP_BUSINESS_ACCOUNT_ID · WHATSAPP_APP_SECRET · WHATSAPP_WEBHOOK_VERIFY_TOKEN</div>
           <div dir="ltr" style={{ textAlign: 'start' }}>NEXT_PUBLIC_SITE_URL</div>
         </div>
         <p className="text-xs muted mt-2">لا تضع أي مفاتيح سرية داخل الكود أو المستودع.</p>

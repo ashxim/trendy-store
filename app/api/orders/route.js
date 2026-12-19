@@ -5,6 +5,7 @@ import { fetchOrders, parseOrderFilters, normalizeFilters, ORDER_STATUSES } from
 import { normalizeStatus } from '@/lib/orderStatuses'
 import { statusChangeFields } from '@/lib/orderLifecycle'
 import { notifyOrderEvent } from '@/services/telegram'
+import { handleCarrierNotificationTrigger } from '@/lib/notifications/service'
 
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -64,11 +65,11 @@ export async function PATCH(request) {
   if (!isAdminRequest(request)) return unauthorized()
   if (!isSupabaseConfigured()) return notConfigured()
   try {
-    const body = await request.json()
+    const body = await request.json().catch(() => ({}))
     const id = String(body.id || '').trim()
     const status = String(body.status || '').trim()
     if (!id || !UUID_RE.test(id)) return NextResponse.json({ error: 'Valid id is required' }, { status: 400 })
-    if (!ORDER_STATUSES.includes(status)) {
+    if (status && !ORDER_STATUSES.includes(status)) {
       return NextResponse.json({ error: 'Invalid status', statuses: ORDER_STATUSES }, { status: 400 })
     }
     const { data: existing, error: findError } = await supabaseAdmin
@@ -79,23 +80,64 @@ export async function PATCH(request) {
     if (findError) throw new Error(findError.message)
     if (!existing) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
 
-    const fields = statusChangeFields(existing, status, {
-      by: 'admin',
-      note: typeof body.note === 'string' ? body.note : '',
-    })
+    /* Manual carrier details fallback editable from the dashboard. */
+    const deliveryFields = {}
+    const textFields = {
+      office_code: 100,
+      office_name: 200,
+      office_address: 300,
+      office_maps_url: 500,
+      driver_name: 150,
+      driver_phone: 40,
+    }
+    if ('delivery_type' in body) {
+      const type = String(body.delivery_type || '').trim().toLowerCase()
+      if (!['home', 'office', ''].includes(type)) return NextResponse.json({ error: 'Invalid delivery_type' }, { status: 400 })
+      deliveryFields.delivery_type = type || null
+    }
+    for (const [key, max] of Object.entries(textFields)) {
+      if (key in body) deliveryFields[key] = body[key] == null ? null : (String(body[key]).trim().slice(0, max) || null)
+    }
+    if ('whatsapp_opt_in' in body) deliveryFields.whatsapp_opt_in = Boolean(body.whatsapp_opt_in)
+
+    if (!status && !Object.keys(deliveryFields).length) {
+      return NextResponse.json({ error: 'No valid fields provided' }, { status: 400 })
+    }
+
+    let fields = { ...deliveryFields }
+    let statusChanged = false
+    if (status) {
+      statusChanged = status !== normalizeStatus(existing.status)
+      fields = statusChanged
+        ? statusChangeFields(existing, status, {
+            by: 'admin',
+            note: typeof body.note === 'string' ? body.note : '',
+            extra: deliveryFields,
+          })
+        : { ...fields }
+      if (!Object.keys(fields).length) fields = { updated_at: new Date().toISOString() }
+    }
     const { data, error } = await supabaseAdmin
       .from('orders')
       .update(fields)
       .eq('id', id)
-      .select('id, status, status_history, delivered_at')
+      .select('*')
       .maybeSingle()
-    if (error) throw new Error(error.message)
+    if (error) {
+      if (/column .* does not exist|schema cache|PGRST204/i.test(error.message || '')) {
+        return NextResponse.json({ error: 'طبّق ملف SQL الجديد لإشعارات واتساب أولًا.' }, { status: 400 })
+      }
+      throw new Error(error.message)
+    }
     if (!data) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
 
-    if (['confirmed', 'delivered', 'returned', 'cancelled', 'failed'].includes(status)) {
+    if (statusChanged && ['confirmed', 'delivered', 'returned', 'cancelled', 'failed', 'shipped'].includes(status)) {
       try {
         await notifyOrderEvent(status === 'cancelled' ? 'cancelled' : status, { ...existing, ...fields })
       } catch (e) { /* Telegram is fail-safe */ }
+      try {
+        await handleCarrierNotificationTrigger(data, { changedStatus: status })
+      } catch (e) { /* WhatsApp is fail-safe */ }
     }
     return NextResponse.json({ order: data })
   } catch (error) {

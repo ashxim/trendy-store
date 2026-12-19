@@ -9,6 +9,7 @@ import AdminPacks from '@/components/AdminPacks'
 import AdminOrders from '@/components/AdminOrders'
 import AdminAccounting from '@/components/AdminAccounting'
 import AdminSettings from '@/components/AdminSettings'
+import AdminNotifications from '@/components/AdminNotifications'
 
 const TOKEN_KEY = 'skinova_admin_token'
 
@@ -116,7 +117,7 @@ export default function AdminPage() {
   useEffect(() => {
     try {
       const t = new URLSearchParams(window.location.search).get('tab')
-      if (['products', 'packs', 'offers', 'orders', 'accounting', 'settings'].includes(t)) setTab(t)
+      if (['products', 'packs', 'offers', 'orders', 'accounting', 'notifications', 'settings'].includes(t)) setTab(t)
     } catch (e) { /* ignore */ }
   }, [])
 
@@ -515,6 +516,7 @@ export default function AdminPage() {
         <button type="button" className={`admin-nav-btn ${tab === 'offers' ? 'active' : ''}`} onClick={() => setTab('offers')}>🏷️ خصومات المنتجات</button>
         <button type="button" className={`admin-nav-btn ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>📦 الطلبات</button>
         <button type="button" className={`admin-nav-btn ${tab === 'accounting' ? 'active' : ''}`} onClick={() => setTab('accounting')}>📊 المحاسبة وصافي الربح</button>
+        <button type="button" className={`admin-nav-btn ${tab === 'notifications' ? 'active' : ''}`} onClick={() => setTab('notifications')}>🔔 إشعارات واتساب</button>
         <button type="button" className={`admin-nav-btn ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>⚙️ الإعدادات والإشعارات</button>
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <a href="/" target="_blank" rel="noopener noreferrer" className="admin-nav-btn">↗ فتح المتجر</a>
@@ -871,6 +873,10 @@ export default function AdminPage() {
 
         {tab === 'settings' && (
           <AdminSettings token={token} api={api} showToast={showToast} />
+        )}
+
+        {tab === 'notifications' && (
+          <AdminNotifications token={token} api={api} showToast={showToast} />
         )}
       </main>
 
