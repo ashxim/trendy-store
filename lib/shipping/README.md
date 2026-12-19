@@ -15,7 +15,9 @@ Common interface in `lib/shipping/index.js`:
 
 - `ecotrack` (Delivery Express): used automatically when `DELIVERY_API_URL` and
   `DELIVERY_API_TOKEN` are set. `createShipment` calls `POST /api/v1/create/order`
-  and saves the tracking number. `getStatus` reads `GET /api/v1/get/tracking/info`.
+  and saves the tracking number. `getStatus` reads `GET /api/v1/get/tracking/info`
+  plus `GET /api/v1/get/orders/status?trackings=<tracking>&status=all` for status,
+  desk and driver fields.
   `getLabel` downloads the PDF from `GET /api/v1/get/order/label`. To force manual
   mode set `SHIPPING_CARRIER=manual`.
 - `manual`: no API call. Orders go to `ready_to_ship` locally so the dashboard
