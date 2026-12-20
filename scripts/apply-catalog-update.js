@@ -76,10 +76,12 @@ async function main() {
     ['public/images/products/anua-red-serum.png', 'anua-red-serum.png', 'image/png'],
     ['public/images/products/eucerin-cream.png', 'eucerin-cream.png', 'image/png'],
     ['public/images/products/medicube-collagen-jelly-cream.jpg', 'medicube-collagen-jelly-cream.jpg', 'image/jpeg'],
-    ['public/images/hero/bioaqua-serum.jpg', 'ordinary-240ml.jpg', 'image/jpeg'],
-    ['public/images/products/medicube-pdrn-pink-capsule-cream.jpg', 'frozen-capsules.jpg', 'image/jpeg'],
-    ['public/images/products/dr-althea-345-relief-cream-1.jpeg', 'creme-depp-whitening.jpg', 'image/jpeg'],
-    ['public/images/products/tocobo-cica-cooling-sun-stick-1.jpeg', 'medicube-stick.jpg', 'image/jpeg'],
+    ['public/images/products/ordinary-240ml.jpg', 'ordinary-240ml.jpg', 'image/jpeg'],
+    ['public/images/products/frozen-capsules.jpg', 'frozen-capsules.jpg', 'image/jpeg'],
+    ['public/images/products/creme-depp-whitening.png', 'creme-depp-whitening.png', 'image/png'],
+    ['public/images/products/medicube-stick.jpg', 'medicube-stick.jpg', 'image/jpeg'],
+    ['public/images/products/purito-beige.jpg', 'purito-beige.jpg', 'image/jpeg'],
+    ['public/images/products/dr-althea-345-toner-mini.jpg', 'dr-althea-345-toner-mini.jpg', 'image/jpeg'],
   ]
   const uploaded = {}
   for (const [local, name, mime] of uploads) {
@@ -190,7 +192,7 @@ async function main() {
       tagline: 'DR. ALTHEA 345 TONER MINI',
       short_description: 'النسخة الصغيرة من تونر 345 المهدئ والمرطب، مناسبة للسفر أو التجربة.',
       price: 2100,
-      image: existingImages['dr-althea-345-relief-cream-mist'],
+      image: uploaded['dr-althea-345-toner-mini.jpg'],
       badge: 'جديد',
     },
     {
@@ -198,9 +200,9 @@ async function main() {
       name: 'Purito Beige',
       short: 'Purito البيج',
       tagline: 'PURITO BEIGE',
-      short_description: 'كريم Purito المرطب بلون البيج، مناسب للبشرة الحساسة والجافة.',
+      short_description: 'كريم BB بلون البيج من Purito، يرطب ويوحد لون البشرة مع حماية SPF30.',
       price: 2900,
-      image: existingImages['purito-seoul-mighty-bamboo-panthenol-cream'],
+      image: uploaded['purito-beige.jpg'],
       badge: 'جديد',
     },
     {
@@ -263,7 +265,7 @@ async function main() {
       tagline: 'CREME DEPP WHITENING',
       short_description: 'كريم Depp للتبييض وتوحيد لون البشرة.',
       price: 1700,
-      image: uploaded['creme-depp-whitening.jpg'],
+      image: uploaded['creme-depp-whitening.png'],
       badge: 'جديد',
     },
     {
