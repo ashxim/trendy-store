@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { STORE_PHONE_DISPLAY, STORE_PHONE_TEL, whatsappUrl } from '@/lib/siteConfig'
 
-export default function Footer() {
+export default function Footer({ categories = [] }) {
   return (
     <footer className="site-footer">
-      <div className="container footer-inner">
+      <div className={`container footer-inner ${categories.length ? 'has-cats' : ''}`.trim()}>
         <div>
           <div className="footer-title">Skinova</div>
           <p className="footer-text">
@@ -21,6 +21,16 @@ export default function Footer() {
             <Link href="/contact">اتصل بنا</Link>
           </div>
         </div>
+        {categories.length > 0 && (
+          <div>
+            <div className="footer-title" style={{ fontSize: 15 }}>التصنيفات</div>
+            <div className="footer-links">
+              {categories.map((c) => (
+                <Link key={c.id} href={`/category/${c.slug}`}>{c.name}</Link>
+              ))}
+            </div>
+          </div>
+        )}
         <div>
           <div className="footer-title" style={{ fontSize: 15 }}>خدمة العملاء</div>
           <div className="footer-links">

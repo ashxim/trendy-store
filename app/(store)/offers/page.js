@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import SmartImage from '@/components/SmartImage'
 import ProductCard from '@/components/ProductCard'
+import PackCollage from '@/components/PackCollage'
 import Reveal from '@/components/Reveal'
 import { getPacks, getLiveProductOffers } from '@/lib/catalog'
 import Price, { PriceText, DiscountBadge } from '@/components/Price'
@@ -29,7 +29,7 @@ export default async function OffersPage() {
               <Reveal key={pack.id} delay={i * 60}>
                 <article className="offer-card">
                   <Link href={`/offer/${pack.slug}`} className="offer-media">
-                    <SmartImage src={pack.image} alt={pack.title} sizes="(max-width: 768px) 90vw, 33vw" />
+                    <PackCollage images={pack.itemImages} fallback={pack.image} name={pack.title} sizes="(max-width: 768px) 90vw, 33vw" />
                     {pack.discountPct > 0 && <DiscountBadge percent={pack.discountPct} className="badge badge-gradient" />}
                   </Link>
                   <div className="offer-body">

@@ -107,7 +107,7 @@ export default async function OfferPage({ params }) {
               {pack.items.map((it, i) => (
                 <div className="sum-row" key={i}>
                   <span className="sum-label">{it.name} × {it.quantity}</span>
-                  <span className="sum-value"><PriceText value={it.unitPrice * it.quantity} /></span>
+                  <span className="sum-value">{it.unitPrice * it.quantity > 0 ? <PriceText value={it.unitPrice * it.quantity} /> : <span className="badge badge-success">مجانًا</span>}</span>
                 </div>
               ))}
               <div className="sum-row">

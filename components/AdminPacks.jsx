@@ -49,8 +49,10 @@ export default function AdminPacks({ token, products, api, showToast }) {
   const [slugTouched, setSlugTouched] = useState(false)
 
   const productById = (id) => products.find((p) => p.id === id)
+  const isFreeItem = (id) => id === 'medicube-pdrn-pink-collagen-jelly-eye-mask' || id === 'drdent-whitening-strips'
   const itemsTotal = items.reduce((s, it) => {
     const p = productById(it.productId)
+    if (isFreeItem(it.productId)) return s
     return s + (Number(p?.price) || 0) * it.quantity
   }, 0)
   const offerPrice = Number(form.price) || 0
@@ -272,14 +274,14 @@ export default function AdminPacks({ token, products, api, showToast }) {
                       <div className="cart-row" key={it.productId}>
                         <div className="cart-row-info">
                           <div className="cart-row-name">{p ? (p.short || p.name) : it.productId}</div>
-                          <div className="cart-row-price"><PriceText value={p?.price || 0} /> × {it.quantity}</div>
+                          <div className="cart-row-price">{isFreeItem(it.productId) ? 'مجانًا (حبة واحدة مع الباقة)' : <><PriceText value={p?.price || 0} /> × {it.quantity}</>}</div>
                         </div>
                         <div className="qty-control">
                           <button type="button" onClick={() => setItems((prev) => prev.map((x, i) => i === idx ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))}>−</button>
                           <span>{it.quantity}</span>
                           <button type="button" onClick={() => setItems((prev) => prev.map((x, i) => i === idx ? { ...x, quantity: x.quantity + 1 } : x))}>+</button>
                         </div>
-                        <strong style={{ whiteSpace: 'nowrap', fontSize: 13 }}><PriceText value={(p?.price || 0) * it.quantity} /></strong>
+                        <strong style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{isFreeItem(it.productId) ? 'مجانًا' : <PriceText value={(p?.price || 0) * it.quantity} />}</strong>
                         <button type="button" className="link-danger" onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}>إزالة</button>
                       </div>
                     )

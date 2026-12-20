@@ -372,6 +372,12 @@ async function main() {
     serumMedicube: 'Sérum Medicube',
     stickMedicube: 'Stick Medicube',
   }
+  // Free gifts in packs: one piece from the box (eye patch / whitening patch).
+  const FREE_KEYS = new Set(['eye', 'teeth'])
+  const FREE_NAMES = {
+    eye: 'باتش العين (حبة واحدة — مجانًا)',
+    teeth: 'لاصق الأسنان (قطعة واحدة — مجانًا)',
+  }
   const packs = [
     [1, 4500, ['maskBlue', 'maskRose']],
     [2, 4500, ['cream345', 'vitc']],
@@ -405,12 +411,12 @@ async function main() {
 
   for (const [num, price, keys] of packs) {
     const slug = `pack-${num}`
-    const items = keys.map((k) => ({ productId: P[k], label: L[k] }))
+    const items = keys.map((k) => ({ key: k, productId: P[k], label: L[k], free: FREE_KEYS.has(k) }))
     const missing = items.filter((it) => !prod[it.productId])
     if (missing.length) throw new Error(`Pack ${num}: missing product ${missing.map((m) => m.productId).join(', ')}`)
     const title = `Pack ${num} — ${items.map((it) => it.label).join(' + ')}`
-    const shortDescription = items.map((it) => it.label).join(' + ')
-    const description = `باقة Pack ${num} تتضمن: ${items.map((it) => `${prod[it.productId].short || prod[it.productId].name} ×1`).join(' + ')}.`
+    const shortDescription = items.map((it) => it.label + (it.free ? ' (مجانًا)' : '')).join(' + ')
+    const description = `باقة Pack ${num} تتضمن: ${items.map((it) => it.free ? `${FREE_NAMES[it.key]}` : `${prod[it.productId].short || prod[it.productId].name} ×1`).join(' + ')}.`
     const images = [...new Set(items.map((it) => prod[it.productId].image).filter(Boolean))]
     const offerRow = {
       title,
@@ -439,9 +445,9 @@ async function main() {
     const itemRows = items.map((it) => ({
       offer_id: offerId,
       product_id: it.productId,
-      product_name: prod[it.productId].short || prod[it.productId].name,
+      product_name: it.free ? FREE_NAMES[it.key] : (prod[it.productId].short || prod[it.productId].name),
       quantity: 1,
-      unit_price: Number(prod[it.productId].price) || 0,
+      unit_price: it.free ? 0 : (Number(prod[it.productId].price) || 0),
     }))
     await rest('/offer_items', { method: 'POST', body: JSON.stringify(itemRows) })
     console.log('pack saved', num, price, items.map((it) => it.label).join(' + '))

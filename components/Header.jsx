@@ -134,9 +134,6 @@ export default function Header({ categories = [] }) {
           <div className="container header-cats-inner">
             <Link href="/" className={`nav-link ${pathname === '/' ? 'active' : ''}`}>الرئيسية</Link>
             <Link href="/shop" className="nav-link">كل المنتجات</Link>
-            {categories.map((c) => (
-              <Link key={c.id} href={`/category/${c.slug}`} className="nav-link">{c.name}</Link>
-            ))}
             <Link href="/offers" className="nav-link">العروض والباقات</Link>
             <Link href="/about" className="nav-link">من نحن</Link>
             <Link href="/contact" className="nav-link">اتصل بنا</Link>
@@ -158,13 +155,18 @@ export default function Header({ categories = [] }) {
         <div className="mobile-menu-list">
           <Link href="/" onClick={() => setMenuOpen(false)}>الرئيسية</Link>
           <Link href="/shop" onClick={() => setMenuOpen(false)}>كل المنتجات</Link>
-          {categories.map((c) => (
-            <Link key={c.id} href={`/category/${c.slug}`} onClick={() => setMenuOpen(false)}>{c.name}</Link>
-          ))}
           <Link href="/offers" onClick={() => setMenuOpen(false)}>العروض والباقات</Link>
           <Link href="/cart" onClick={() => setMenuOpen(false)}>السلة ({count})</Link>
           <Link href="/about" onClick={() => setMenuOpen(false)}>من نحن</Link>
           <Link href="/contact" onClick={() => setMenuOpen(false)}>اتصل بنا</Link>
+          {categories.length > 0 && (
+            <>
+              <div className="mobile-menu-label">التصنيفات</div>
+              {categories.map((c) => (
+                <Link key={c.id} href={`/category/${c.slug}`} onClick={() => setMenuOpen(false)}>{c.name}</Link>
+              ))}
+            </>
+          )}
         </div>
       </aside>
 

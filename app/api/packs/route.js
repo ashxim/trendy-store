@@ -18,6 +18,12 @@ function notConfigured() {
   )
 }
 
+/* Gifts inside a pack: one piece from the box, free with the pack. */
+const FREE_PACK_ITEMS = {
+  'medicube-pdrn-pink-collagen-jelly-eye-mask': 'باتش العين (حبة واحدة — مجانًا)',
+  'drdent-whitening-strips': 'لاصق الأسنان (قطعة واحدة — مجانًا)',
+}
+
 const clean = (v, max = 2000) => {
   const s = v == null ? '' : String(v).trim()
   return s ? s.slice(0, max) : ''
@@ -123,12 +129,15 @@ async function resolveItems(rawItems) {
   const missing = ids.filter((id) => !byId[id])
   if (missing.length) return { error: `Unknown product: ${missing.join(', ')}`, errors: ['items'] }
   return {
-    items: merged.map((m) => ({
-      product_id: m.productId,
-      product_name: byId[m.productId].short || byId[m.productId].name,
-      quantity: m.quantity,
-      unit_price: Number(byId[m.productId].price) || 0,
-    })),
+    items: merged.map((m) => {
+      const freeName = FREE_PACK_ITEMS[m.productId]
+      return {
+        product_id: m.productId,
+        product_name: freeName || byId[m.productId].short || byId[m.productId].name,
+        quantity: freeName ? 1 : m.quantity,
+        unit_price: freeName ? 0 : Number(byId[m.productId].price) || 0,
+      }
+    }),
   }
 }
 
