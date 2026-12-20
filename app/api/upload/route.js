@@ -44,8 +44,8 @@ export async function POST(request) {
     if (!file || typeof file.arrayBuffer !== 'function') {
       return NextResponse.json({ error: 'Missing file' }, { status: 400 })
     }
-    if (file.size > 8 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Image too large (max 8MB)' }, { status: 400 })
+    if (file.size > 4 * 1024 * 1024) {
+      return NextResponse.json({ error: 'الصورة كبيرة جدًا (الحد الأقصى 4 ميجابايت)' }, { status: 413 })
     }
     const ext = EXT_BY_MIME[file.type] || sanitizeName(file.name).split('.').pop() || 'jpg'
     const folder = sanitizeName(form.get('folder') || 'products')

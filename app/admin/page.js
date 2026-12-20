@@ -10,31 +10,9 @@ import AdminOrders from '@/components/AdminOrders'
 import AdminAccounting from '@/components/AdminAccounting'
 import AdminSettings from '@/components/AdminSettings'
 import AdminNotifications from '@/components/AdminNotifications'
+import { compressImage } from '@/lib/compressImage'
 
 const TOKEN_KEY = 'skinova_admin_token'
-
-function compressImage(file) {
-  return new Promise((resolve) => {
-    if (!file.type.startsWith('image/') || file.type === 'image/gif') { resolve(file); return }
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      const MAX = 1600
-      const scale = Math.min(1, MAX / Math.max(img.width, img.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(img.width * scale))
-      canvas.height = Math.max(1, Math.round(img.height * scale))
-      const ctx = canvas.getContext('2d')
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.86)
-    }
-    img.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
-    img.src = url
-  })
-}
 
 const EMPTY_FORM = {
   id: '', name: '', slug: '', short: '', tagline: '', shortDescription: '',
@@ -276,14 +254,23 @@ export default function AdminPage() {
     let added = 0
     for (let i = 0; i < files.length; i++) {
       try {
-        const blob = await compressImage(files[i])
-        if (!blob) { showToast(`تعذر قراءة الصورة: ${files[i].name}. جرّب صورة JPG أو PNG.`, 'error'); continue }
+        const { blob, error } = await compressImage(files[i])
+        if (!blob) {
+          showToast(error === 'too-large'
+            ? `الصورة كبيرة جدًا: ${files[i].name}`
+            : `تعذر قراءة الصورة: ${files[i].name}. جرّب صورة JPG أو PNG.`, 'error')
+          continue
+        }
         const fd = new FormData()
         fd.append('file', blob, `${(files[i].name || 'image').replace(/\.[^.]+$/, '')}.jpg`)
         fd.append('folder', 'products')
         const res = await api('/api/upload', { method: 'POST', body: fd })
         const json = await res.json().catch(() => ({}))
-        if (!res.ok) { showToast(json.error || 'فشل رفع الصورة', 'error'); continue }
+        if (!res.ok) {
+          const reason = json.error || (res.status === 413 ? 'الصورة كبيرة جدًا (الحد الأقصى 4 ميجابايت)' : `خطأ في الخادم (${res.status})`)
+          showToast(`فشل رفع الصورة: ${reason}`, 'error')
+          continue
+        }
         added++
         setImages((prev) => {
           const next = [...prev, json.url]
@@ -291,7 +278,7 @@ export default function AdminPage() {
           return next
         })
       } catch (e) {
-        showToast('فشل رفع الصورة', 'error')
+        showToast(`فشل رفع الصورة: ${e.message || 'تعذر الاتصال بالخادم'}`, 'error')
       }
     }
     setUploading(false)
