@@ -102,14 +102,27 @@ export default async function ShopPage({ searchParams }) {
                 ))}
               </div>
               {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-6" style={{ gap: 10 }}>
-                  {current > 1
-                    ? <Link href={buildHref({ page: current - 1 })} className="btn btn-outline btn-sm">→ السابق</Link>
-                    : <span />}
-                  <span className="text-sm muted">صفحة {current} من {totalPages}</span>
-                  {current < totalPages
-                    ? <Link href={buildHref({ page: current + 1 })} className="btn btn-outline btn-sm">التالي ←</Link>
-                    : <span />}
+                <div className="flex items-center justify-center mt-6" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  {current > 1 ? (
+                    <Link href={buildHref({ page: current - 1 })} className="btn btn-outline btn-sm">&lt;</Link>
+                  ) : (
+                    <span className="btn btn-outline btn-sm" style={{ opacity: 0.4, pointerEvents: 'none' }}>&lt;</span>
+                  )}
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                    <Link
+                      key={n}
+                      href={buildHref({ page: n })}
+                      className={n === current ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'}
+                      aria-current={n === current ? 'page' : undefined}
+                    >
+                      {n}
+                    </Link>
+                  ))}
+                  {current < totalPages ? (
+                    <Link href={buildHref({ page: current + 1 })} className="btn btn-outline btn-sm">&gt;</Link>
+                  ) : (
+                    <span className="btn btn-outline btn-sm" style={{ opacity: 0.4, pointerEvents: 'none' }}>&gt;</span>
+                  )}
                 </div>
               )}
             </>

@@ -38,6 +38,7 @@ export default function ProductCard({ product, priority = false }) {
         <Link href={href} className="pc-name">{product.name}</Link>
         {product.shortDescription && <span className="pc-short">{product.shortDescription}</span>}
         <Price className="pc-price-row" nowClassName="pc-price" oldClassName="pc-old" value={product.price} compare={compare} />
+        {product.sellByUnit && product.unitPrice > 0 && <span className="text-xs" style={{ color: 'var(--brand-purple)', fontWeight: 700 }}>يُباع بالحبة: {product.unitPrice} د.ج</span>}
         <div className="pc-actions">
           {outOfStock
             ? <span className="btn btn-ghost" style={{ flex: 1, opacity: 0.7 }}>غير متوفر</span>

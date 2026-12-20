@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import ProductGallery from '@/components/ProductGallery'
 import OrderForm from '@/components/OrderForm'
+import AddToCartButton from '@/components/AddToCartButton'
 import PixelTracker from '@/components/PixelTracker'
 import { getPackBySlug } from '@/lib/catalog'
 import Price, { PriceText, DiscountBadge } from '@/components/Price'
@@ -120,6 +121,16 @@ export default async function OfferPage({ params }) {
               </div>
             </div>
           )}
+
+          <div className="flex gap-2 mt-2 mb-4" style={{ flexWrap: 'wrap' }}>
+            <AddToCartButton
+              item={{ id: pack.id, slug: pack.slug, name: pack.title, price: pack.price, image: pack.image, kind: 'offer' }}
+              className="btn btn-primary"
+            >
+              أضف إلى السلة
+            </AddToCartButton>
+            <a href="#order" className="btn btn-outline">اطلب الآن</a>
+          </div>
 
           <OrderForm
             kind="offer"

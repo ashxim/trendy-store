@@ -17,7 +17,9 @@ export function useStore() {
 function itemKey(item) {
   const kind = item?.kind === 'offer' ? 'offer' : 'product'
   const id = item?.id != null ? String(item.id).trim() : ''
-  return id ? `${kind}:${id}` : ''
+  if (!id) return ''
+  const variant = item?.byUnit ? 'unit' : 'box'
+  return kind === 'product' ? `${kind}:${id}:${variant}` : `${kind}:${id}`
 }
 
 /* Clean a stored cart: drop broken rows, rebuild keys, merge duplicates. */
@@ -36,6 +38,7 @@ function normalizeCart(raw) {
       ...it,
       id: String(it.id),
       kind: it.kind === 'offer' ? 'offer' : 'product',
+      byUnit: it.kind !== 'offer' && Boolean(it.byUnit),
       name,
       price,
       qty,
@@ -118,6 +121,7 @@ export function StoreProvider({ children }) {
           ...item,
           id: String(item.id),
           kind: item.kind === 'offer' ? 'offer' : 'product',
+          byUnit: item.kind !== 'offer' && Boolean(item.byUnit),
           key,
           qty: Math.min(99, (Number(next[idx].qty) || 0) + addQty),
         }
@@ -127,6 +131,7 @@ export function StoreProvider({ children }) {
         ...item,
         id: String(item.id),
         kind: item.kind === 'offer' ? 'offer' : 'product',
+        byUnit: item.kind !== 'offer' && Boolean(item.byUnit),
         key,
         qty: addQty,
       }]

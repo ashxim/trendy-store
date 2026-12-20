@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import SmartImage from '@/components/SmartImage'
 import { useStore } from '@/components/StoreProvider'
@@ -97,13 +97,38 @@ export default function Header({ categories = [] }) {
   const { count, setDrawerOpen } = useStore()
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [products, setProducts] = useState([])
   const router = useRouter()
   const pathname = usePathname()
+
+  useEffect(() => {
+    fetch('/api/products?active=1')
+      .then((r) => r.json())
+      .then((d) => setProducts(Array.isArray(d?.products) ? d.products : []))
+      .catch(() => {})
+  }, [])
+
+  const qTrim = query.trim()
+  const qLower = qTrim.toLowerCase()
+  const matches = qLower.length >= 2
+    ? products.filter((p) =>
+        (p.name || '').toLowerCase().includes(qLower) ||
+        (p.short || '').toLowerCase().includes(qLower) ||
+        (p.shortDescription || '').toLowerCase().includes(qLower) ||
+        (p.tagline || '').toLowerCase().includes(qLower)
+      ).slice(0, 8)
+    : []
 
   function submitSearch(e) {
     e.preventDefault()
     const q = query.trim()
     router.push(q ? `/shop?q=${encodeURIComponent(q)}` : '/shop')
+    setQuery('')
+  }
+
+  function goToProduct(p) {
+    router.push(`/p/${p.slug || p.id}`)
+    setQuery('')
   }
 
   return (
@@ -117,10 +142,27 @@ export default function Header({ categories = [] }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-skinova.svg" alt="Skinova" width="130" height="32" />
           </Link>
-          <form className="header-search" onSubmit={submitSearch} role="search">
-            <Icon name="search" size={17} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن منتج..." aria-label="بحث" />
-          </form>
+          <div className="header-search-wrap">
+            <form className="header-search" onSubmit={submitSearch} role="search">
+              <Icon name="search" size={17} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن منتج..." aria-label="بحث" />
+            </form>
+            {qTrim.length >= 2 && (
+              <div className="search-results" role="listbox">
+                {matches.length ? matches.map((p) => (
+                  <button key={p.id} type="button" className="search-result-item" onClick={() => goToProduct(p)}>
+                    <span className="search-result-img-wrap">
+                      <SmartImage src={p.image} alt={p.name} sizes="40px" />
+                    </span>
+                    <span className="search-result-text">
+                      <span className="search-result-name">{p.name}</span>
+                      {p.shortDescription && <span className="search-result-sub">{p.shortDescription}</span>}
+                    </span>
+                  </button>
+                )) : <div className="search-result-empty">لا توجد نتائج</div>}
+              </div>
+            )}
+          </div>
           <div className="header-actions">
             <Link href="/offers" className="nav-link hide-desktop" style={{ fontWeight: 700 }}>العروض</Link>
             <Link href="/shop" className="nav-link hide-desktop" style={{ fontWeight: 700 }}>المتجر</Link>
@@ -141,6 +183,32 @@ export default function Header({ categories = [] }) {
         </nav>
       </header>
 
+      <div className="mobile-search-bar">
+        <div className="container">
+          <div className="header-search-wrap">
+            <form className="header-search" onSubmit={submitSearch} role="search">
+              <Icon name="search" size={17} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن منتج..." aria-label="بحث" />
+            </form>
+            {qTrim.length >= 2 && (
+              <div className="search-results" role="listbox">
+                {matches.length ? matches.map((p) => (
+                  <button key={p.id} type="button" className="search-result-item" onClick={() => goToProduct(p)}>
+                    <span className="search-result-img-wrap">
+                      <SmartImage src={p.image} alt={p.name} sizes="40px" />
+                    </span>
+                    <span className="search-result-text">
+                      <span className="search-result-name">{p.name}</span>
+                      {p.shortDescription && <span className="search-result-sub">{p.shortDescription}</span>}
+                    </span>
+                  </button>
+                )) : <div className="search-result-empty">لا توجد نتائج</div>}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className={`overlay ${menuOpen ? 'open' : ''}`} onClick={() => setMenuOpen(false)} aria-hidden="true" />
       <aside className={`menu-panel ${menuOpen ? 'open' : ''}`} aria-label="قائمة التنقل">
         <div className="flex items-center justify-between">
@@ -148,10 +216,6 @@ export default function Header({ categories = [] }) {
           <img src="/logo-skinova.svg" alt="Skinova" height="28" />
           <button type="button" className="btn btn-icon" onClick={() => setMenuOpen(false)} aria-label="إغلاق"><Icon name="close" size={18} /></button>
         </div>
-        <form className="header-search mt-4" style={{ display: 'flex', maxWidth: 'none' }} onSubmit={submitSearch}>
-          <Icon name="search" size={17} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن منتج..." aria-label="بحث" />
-        </form>
         <div className="mobile-menu-list">
           <Link href="/" onClick={() => setMenuOpen(false)}>الرئيسية</Link>
           <Link href="/shop" onClick={() => setMenuOpen(false)}>كل المنتجات</Link>

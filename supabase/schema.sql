@@ -23,6 +23,8 @@ create table if not exists public.products (
   reviews       text,
   benefits      jsonb not null default '[]'::jsonb,
   sort_order    integer not null default 0,
+  sell_by_unit  boolean not null default false,
+  unit_price    integer,
   created_at    timestamptz not null default now()
 );
 

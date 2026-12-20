@@ -68,8 +68,8 @@ export default function CartPage() {
                           {item.kind === 'offer' ? '🎁 باقة عرض' : 'منتج'}
                         </span>
                         {href
-                          ? <Link href={href} className="cart-item-name">{item.name}</Link>
-                          : <div className="cart-item-name">{item.name}</div>}
+                          ? <Link href={href} className="cart-item-name">{item.name}{item.byUnit ? ' (حبة)' : ''}</Link>
+                          : <div className="cart-item-name">{item.name}{item.byUnit ? ' (حبة)' : ''}</div>}
                         <div className="cart-item-unit"><PriceText value={unit} /> للقطعة</div>
                       </div>
                       <Price className="cart-item-total" value={unit * qty} />

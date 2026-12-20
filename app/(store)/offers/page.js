@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import ProductCard from '@/components/ProductCard'
 import PackCollage from '@/components/PackCollage'
+import AddToCartButton from '@/components/AddToCartButton'
 import Reveal from '@/components/Reveal'
 import { getPacks, getLiveProductOffers } from '@/lib/catalog'
 import Price, { PriceText, DiscountBadge } from '@/components/Price'
@@ -39,7 +40,16 @@ export default async function OffersPage() {
                       <Price className="offer-price-row" nowClassName="offer-price" oldClassName="offer-old" value={pack.price} compare={pack.originalPrice} />
                       {pack.savings > 0 && <span className="offer-save">وفّر <PriceText value={pack.savings} /></span>}
                     </div>
-                    <Link href={`/offer/${pack.slug}`} className="btn btn-primary btn-block mt-2">اطلب العرض الآن</Link>
+                    <div className="flex gap-2 mt-2" style={{ flexWrap: 'wrap' }}>
+                      <AddToCartButton
+                        item={{ id: pack.id, slug: pack.slug, name: pack.title, price: pack.price, image: pack.image, kind: 'offer' }}
+                        className="btn btn-primary"
+                        style={{ flex: 1 }}
+                      >
+                        أضف إلى السلة
+                      </AddToCartButton>
+                      <Link href={`/offer/${pack.slug}`} className="btn btn-outline" style={{ flex: 1, textAlign: 'center' }}>تفاصيل</Link>
+                    </div>
                   </div>
                 </article>
               </Reveal>

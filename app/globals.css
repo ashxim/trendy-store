@@ -215,6 +215,24 @@ img { max-width: 100%; }
   font-size: 13.5px; color: var(--ink); min-width: 0;
 }
 .header-actions { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.header-search-wrap { position: relative; flex: 1; max-width: 440px; }
+.mobile-search-bar { display: none; }
+.search-results {
+  position: absolute; top: calc(100% + 6px); inset-inline: 0;
+  background: #fff; border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: var(--shadow-lg); max-height: 320px; overflow-y: auto; z-index: 80;
+}
+.search-result-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; padding: 10px 14px;
+  border: none; background: transparent; cursor: pointer; border-bottom: 1px solid var(--border);
+}
+.search-result-img-wrap { position: relative; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; flex-shrink: 0; background: var(--bg-lavender); }
+.search-result-text { display: flex; flex-direction: column; min-width: 0; }
+.search-result-item:last-child { border-bottom: none; }
+.search-result-item:hover { background: var(--bg-lavender); }
+.search-result-name { display: block; font-weight: 600; font-size: 14px; color: var(--ink); }
+.search-result-sub { display: block; font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
+.search-result-empty { padding: 12px 14px; color: var(--ink-dim); font-size: 13px; }
 .header-icon {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; border-radius: 50%; background: transparent; border: none;
@@ -238,6 +256,12 @@ img { max-width: 100%; }
   .header-search { display: flex; }
   .header-cats { display: block; }
   .mobile-only { display: none !important; }
+}
+
+@media (max-width: 899px) {
+  .mobile-search-bar { display: block; padding: 8px 14px; background: var(--glass); border-bottom: 1px solid rgba(139, 92, 246, 0.08); }
+  .mobile-search-bar .header-search { display: flex; max-width: none; }
+  .mobile-search-bar .header-search-wrap { max-width: none; }
 }
 
 /* Mobile slide-in menu */

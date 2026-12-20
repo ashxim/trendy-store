@@ -20,6 +20,7 @@ const EMPTY_FORM = {
   featured: false, showNew: true, showBestSeller: false,
   offerActive: false, offerBadge: '', offerStart: '', offerEnd: '',
   active: true, sortOrder: 0, rating: 5, reviews: '', benefits: '', image: '',
+  sellByUnit: false, unitPrice: '',
 }
 
 export default function AdminPage() {
@@ -197,6 +198,7 @@ export default function AdminPage() {
         slug: editing ? (p.slug || p.id) : '',
         short: p.short || '', tagline: p.tagline || '', shortDescription: p.shortDescription || '',
         price: p.price ?? '', costPrice: p.costPrice ?? '', oldPrice: (p.regularPrice ?? p.oldPrice) ?? '',
+        sellByUnit: !!p.sellByUnit, unitPrice: p.unitPrice ?? '',
         categoryId: p.categoryId || '', stock: p.stock == null ? '' : p.stock,
         badge: p.badge || '', featured: !!p.featured,
         showNew: p.showNew !== false, showBestSeller: !!p.showBestSeller,
@@ -347,6 +349,8 @@ export default function AdminPage() {
       showBestSeller: Boolean(form.showBestSeller),
       categoryId: form.categoryId || null,
       stock: form.stock === '' ? null : Number(form.stock),
+      sellByUnit: Boolean(form.sellByUnit),
+      unitPrice: form.sellByUnit && form.unitPrice !== '' ? Number(form.unitPrice) : null,
       offerActive: form.offerActive || hasDiscount,
       offerBadge: form.offerBadge.trim(),
       offerStart: form.offerStart || null,
@@ -577,6 +581,18 @@ export default function AdminPage() {
                   <div className="field">
                     <label>المخزون (اختياري — اتركه فارغًا إذا غير محدود)</label>
                     <input type="number" min="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="مثال: 25" />
+                  </div>
+                  <div className="field">
+                    <label>بيع بالوحدات (حبة)</label>
+                    <label className="delivery-card" style={{ cursor: 'pointer' }}>
+                      <input type="checkbox" checked={form.sellByUnit} onChange={(e) => setForm({ ...form, sellByUnit: e.target.checked })} />
+                      <div><div className="delivery-card-label">يُباع بالحبة أيضًا</div><div className="delivery-card-desc">يتيح للزبون اختيار حبة أو علبة</div></div>
+                    </label>
+                  </div>
+                  <div className="field">
+                    <label>سعر الحبة (د.ج)</label>
+                    <input type="number" min="0" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} placeholder="مثال: 450" disabled={!form.sellByUnit} />
+                    <p className="text-xs muted mt-2">يُستخدم عند اختيار «حبة» في صفحة المنتج.</p>
                   </div>
                   <div className="field" style={{ gridColumn: '1 / -1' }}>
                     <label>وصف قصير</label>

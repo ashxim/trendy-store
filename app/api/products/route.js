@@ -24,7 +24,7 @@ function notConfigured() {
 const OPTIONAL_COLUMNS = [
   'images', 'regular_price', 'offer_active', 'offer_start', 'offer_end', 'offer_badge', 'active',
   'slug', 'category_id', 'short_description', 'show_new', 'show_best_seller', 'stock',
-  'meta_title', 'meta_description', 'cost_price',
+  'meta_title', 'meta_description', 'cost_price', 'sell_by_unit', 'unit_price',
 ]
 const available = new Set()
 let probePromise = null
@@ -110,6 +110,8 @@ function toDb(p) {
   if (has('meta_title')) row.meta_title = cleanText(p.metaTitle, 200) || null
   if (has('meta_description')) row.meta_description = cleanText(p.metaDescription, 500) || null
   if (has('cost_price')) row.cost_price = Math.max(0, Math.round(Number(p.costPrice) || 0))
+  if (has('sell_by_unit')) row.sell_by_unit = Boolean(p.sellByUnit)
+  if (has('unit_price')) row.unit_price = p.unitPrice == null || p.unitPrice === '' ? null : Math.max(0, Math.round(Number(p.unitPrice) || 0))
   return row
 }
 
@@ -124,6 +126,8 @@ function fromDb(p) {
     tagline: p.tagline || '',
     price: Number(p.price) || 0,
     costPrice: p.cost_price != null ? Number(p.cost_price) : 0,
+    sellByUnit: Boolean(p.sell_by_unit),
+    unitPrice: p.unit_price != null ? Number(p.unit_price) : null,
     regularPrice: p.regular_price != null ? Number(p.regular_price) : undefined,
     oldPrice: p.old_price != null ? Number(p.old_price) : undefined,
     image: p.image || images[0] || '',

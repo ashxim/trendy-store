@@ -25,6 +25,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
   const checkoutTracked = useRef(false)
 
   const [qty, setQty] = useState(1)
+  const [buyMode, setBuyMode] = useState('box')
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [method, setMethod] = useState('home')
@@ -75,7 +76,10 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
   const desks = useMemo(() => desksForWilaya(delivery.desks, wilayaId), [delivery.desks, wilayaId])
   const selectedDesk = desks.find((d) => d.name === deskName) || null
   const selectedCommune = communes.find((c) => c.nom === commune) || null
-  const subtotal = (Number(item.price) || 0) * qty
+  const effectivePrice = (buyMode === 'unit' && item?.sellByUnit && Number(item?.unitPrice) > 0)
+    ? Number(item.unitPrice)
+    : (Number(item.price) || 0)
+  const subtotal = effectivePrice * qty
   const total = subtotal + deliveryPrice
 
   function fireInitiateCheckout() {
@@ -117,14 +121,16 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
     setSubmitting(true)
     const isOffice = method === 'stopdesk'
     const tracking = { ...readTracking(), ...urlTracking() }
+    const byUnit = kind !== 'offer' && buyMode === 'unit' && !!item?.sellByUnit && Number(item?.unitPrice) > 0
     const lineItem = {
-      name: item.name,
+      name: byUnit ? `${item.name} (حبة)` : item.name,
       quantity: qty,
-      unitPrice: Number(item.price) || 0,
+      unitPrice: effectivePrice,
       subtotal,
       productId: kind === 'offer' ? null : item.id,
       offerId: kind === 'offer' ? item.id : null,
       kind: kind === 'offer' ? 'offer' : 'product',
+      byUnit,
     }
     const payload = {
       customerName: fullName.trim(),
@@ -138,7 +144,7 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
       deskId: isOffice && selectedDesk ? (selectedDesk.map || selectedDesk.name) : '',
       address: isOffice && selectedDesk ? (selectedDesk.adresse || selectedDesk.name) : address.trim(),
       notes: notes.trim(),
-      productName: `${item.name} ×${qty}`,
+      productName: `${byUnit ? item.name + ' (حبة)' : item.name} ×${qty}`,
       productPrice: subtotal,
       deliveryPrice,
       totalPrice: total,
@@ -281,6 +287,28 @@ export default function OrderForm({ kind = 'product', item, offerSlug = null, so
         <label htmlFor="lf-notes">ملاحظات (اختياري)</label>
         <input id="lf-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="مثال: اتصل بعد الخامسة" />
       </div>
+
+      {kind !== 'offer' && item?.sellByUnit && Number(item?.unitPrice) > 0 && (
+        <div className="field" style={{ marginBottom: 14 }}>
+          <label>نوع الطلب</label>
+          <div className="delivery-grid" style={{ marginBottom: 0 }}>
+            <label className={`delivery-card ${buyMode === 'box' ? 'selected' : ''}`}>
+              <input type="radio" name="buy-mode" checked={buyMode === 'box'} onChange={() => setBuyMode('box')} />
+              <div>
+                <div className="delivery-card-label">📦 علبة</div>
+                <div className="delivery-card-desc"><PriceText value={Number(item.price) || 0} /></div>
+              </div>
+            </label>
+            <label className={`delivery-card ${buyMode === 'unit' ? 'selected' : ''}`}>
+              <input type="radio" name="buy-mode" checked={buyMode === 'unit'} onChange={() => setBuyMode('unit')} />
+              <div>
+                <div className="delivery-card-label">🔹 حبة واحدة</div>
+                <div className="delivery-card-desc"><PriceText value={Number(item.unitPrice) || 0} /></div>
+              </div>
+            </label>
+          </div>
+        </div>
+      )}
 
       <div className="summary" style={{ marginBottom: 14 }}>
         <div className="sum-row">

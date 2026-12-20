@@ -95,6 +95,7 @@ export default function CheckoutForm() {
       productId: item.kind === 'offer' ? null : item.id,
       offerId: item.kind === 'offer' ? item.id : null,
       kind: item.kind === 'offer' ? 'offer' : 'product',
+      byUnit: item.kind !== 'offer' && Boolean(item.byUnit),
     }))
     const payload = {
       customerName: `${firstName.trim()} ${lastName.trim()}`,

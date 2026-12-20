@@ -101,6 +101,12 @@ export default async function ProductPage({ params }) {
             <p style={{ color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.9 }}>{product.shortDescription}</p>
           )}
 
+          {product.sellByUnit && product.unitPrice > 0 && (
+            <p className="text-sm" style={{ color: 'var(--brand-purple)', fontWeight: 700, marginBottom: 12 }}>
+              يُباع أيضًا بالحبة: <PriceText value={product.unitPrice} /> للحبة
+            </p>
+          )}
+
           {product.benefits.length > 0 && (
             <ul className="benefit-list" style={{ marginBottom: 20 }}>
               {product.benefits.map((b, i) => (
@@ -124,7 +130,7 @@ export default async function ProductPage({ params }) {
           ) : (
             <OrderForm
               kind="product"
-              item={{ id: product.id, slug: product.slug, name: product.name, price: product.price, image: product.image }}
+              item={{ id: product.id, slug: product.slug, name: product.name, price: product.price, image: product.image, sellByUnit: product.sellByUnit, unitPrice: product.unitPrice }}
               source="product_landing"
               landingPath={`/p/${product.slug}`}
             />

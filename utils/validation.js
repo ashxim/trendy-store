@@ -116,6 +116,7 @@ export function sanitizeOrder(data) {
     productId: cleanText(item.productId, 120) || null,
     offerId: UUID_RE.test(String(item.offerId || '')) ? String(item.offerId) : null,
     kind: item.kind === 'offer' ? 'offer' : 'product',
+    byUnit: item.kind !== 'offer' && Boolean(item.byUnit),
   })) : []
 
   const offerId = UUID_RE.test(String(data.offerId || '')) ? String(data.offerId) : null
