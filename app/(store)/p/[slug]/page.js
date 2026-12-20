@@ -7,7 +7,6 @@ import PixelTracker from '@/components/PixelTracker'
 import { getProductBySlug, getProducts, isOfferLive } from '@/lib/catalog'
 import Price, { PriceText, DiscountBadge } from '@/components/Price'
 import MobileOrderBar from '@/components/MobileOrderBar'
-import WhatsAppButton from '@/components/WhatsAppButton'
 import { discountPercent } from '@/lib/formatPrice'
 
 export const dynamic = 'force-dynamic'
@@ -115,14 +114,6 @@ export default async function ProductPage({ params }) {
               ))}
             </ul>
           )}
-
-          <div className="product-wa-row">
-            <WhatsAppButton
-              className="btn btn-outline btn-block"
-              label="اسأل عن المنتج على واتساب"
-              message={`مرحبًا، أريد طلب ${product.name}\n${siteUrl()}/p/${product.slug}`}
-            />
-          </div>
 
           {outOfStock ? (
             <div className="form-card text-center">

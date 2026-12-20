@@ -62,7 +62,7 @@ export async function POST(request) {
     return NextResponse.json({ url: data.publicUrl, path }, { status: 201 })
   } catch (error) {
     console.error('[API Upload] POST error:', error.message)
-    return NextResponse.json({ error: 'Upload failed' }, { status: 500 })
+    return NextResponse.json({ error: `Upload failed: ${error.message || 'unknown error'}` }, { status: 500 })
   }
 }
 

@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase'
 import { PriceText } from '@/components/Price'
-import WhatsAppButton from '@/components/WhatsAppButton'
 import { STORE_PHONE_DISPLAY, STORE_PHONE_TEL } from '@/lib/siteConfig'
 
 export const dynamic = 'force-dynamic'
@@ -86,9 +85,6 @@ export default async function OrderConfirmationPage({ params }) {
         <p className="text-xs muted mt-4">
           لأي استفسار: <a href={STORE_PHONE_TEL} dir="ltr" style={{ fontWeight: 700, color: 'var(--ink)' }}>{STORE_PHONE_DISPLAY}</a>
         </p>
-        <div className="mt-4">
-          <WhatsAppButton className="btn btn-outline btn-sm" label="تواصل معنا على واتساب" message={`مرحبًا، لدي استفسار عن الطلب ${order.order_number}`} />
-        </div>
       </div>
     </div>
   )

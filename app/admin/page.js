@@ -21,15 +21,17 @@ function compressImage(file) {
     img.onload = () => {
       URL.revokeObjectURL(url)
       const MAX = 1600
-      if (img.width <= MAX && img.height <= MAX && file.size <= 2 * 1024 * 1024) { resolve(file); return }
       const scale = Math.min(1, MAX / Math.max(img.width, img.height))
       const canvas = document.createElement('canvas')
       canvas.width = Math.max(1, Math.round(img.width * scale))
       canvas.height = Math.max(1, Math.round(img.height * scale))
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
       canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.86)
     }
-    img.onerror = () => { URL.revokeObjectURL(url); resolve(file) }
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
     img.src = url
   })
 }
@@ -268,15 +270,16 @@ export default function AdminPage() {
 
   async function uploadFiles(fileList) {
     if (uploading) return
-    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'))
+    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|avif)$/i.test(f.name || ''))
     if (!files.length) { showToast('اختر صورًا بصيغة صحيحة', 'error'); return }
     setUploading(true)
     let added = 0
     for (let i = 0; i < files.length; i++) {
       try {
         const blob = await compressImage(files[i])
+        if (!blob) { showToast(`تعذر قراءة الصورة: ${files[i].name}. جرّب صورة JPG أو PNG.`, 'error'); continue }
         const fd = new FormData()
-        fd.append('file', blob, files[i].name)
+        fd.append('file', blob, `${(files[i].name || 'image').replace(/\.[^.]+$/, '')}.jpg`)
         fd.append('folder', 'products')
         const res = await api('/api/upload', { method: 'POST', body: fd })
         const json = await res.json().catch(() => ({}))
