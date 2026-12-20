@@ -22,6 +22,7 @@ const nextConfig = {
     ]
   },
   images: {
+    unoptimized: true,
     remotePatterns: [
       ...(supabaseHost ? [{ protocol: 'https', hostname: supabaseHost }] : []),
       { protocol: 'https', hostname: '**.supabase.co' },

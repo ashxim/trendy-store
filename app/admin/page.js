@@ -263,8 +263,9 @@ export default function AdminPage() {
             : `تعذر قراءة الصورة: ${files[i].name}. جرّب صورة JPG أو PNG.`, 'error')
           continue
         }
+        const ext = blob.type === 'image/webp' ? 'webp' : (blob.type === 'image/gif' ? 'gif' : 'jpg')
         const fd = new FormData()
-        fd.append('file', blob, `${(files[i].name || 'image').replace(/\.[^.]+$/, '')}.jpg`)
+        fd.append('file', blob, `${(files[i].name || 'image').replace(/\.[^.]+$/, '')}.${ext}`)
         fd.append('folder', 'products')
         const res = await api('/api/upload', { method: 'POST', body: fd })
         const json = await res.json().catch(() => ({}))

@@ -109,8 +109,9 @@ export default function AdminPacks({ token, products, api, showToast }) {
             : `تعذر قراءة الصورة: ${f.name}. جرّب صورة JPG أو PNG.`, 'error')
           continue
         }
+        const ext = blob.type === 'image/webp' ? 'webp' : (blob.type === 'image/gif' ? 'gif' : 'jpg')
         const fd = new FormData()
-        fd.append('file', blob, `${(f.name || 'image').replace(/\.[^.]+$/, '')}.jpg`)
+        fd.append('file', blob, `${(f.name || 'image').replace(/\.[^.]+$/, '')}.${ext}`)
         fd.append('folder', 'offers')
         const res = await api('/api/upload', { method: 'POST', body: fd })
         const json = await res.json().catch(() => ({}))
